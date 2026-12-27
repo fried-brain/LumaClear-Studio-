@@ -574,26 +574,26 @@ ${
 
             {activeReport?.sections.summary && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-lg bg-[var(--bg-canvas)] p-3.5">
-                  <div className="text-[11px] text-[var(--text-muted)]">Videos Processed</div>
+                <div className="rounded-lg bg-[var(--bg-canvas)] p-3.5 min-w-0">
+                  <div className="text-[11px] text-[var(--text-muted)] truncate">Videos Processed</div>
                   <div className="mt-1 font-mono text-xl font-semibold text-[var(--text-primary)] tabular-nums">
                     {summary.totalJobs}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[var(--bg-canvas)] p-3.5">
-                  <div className="text-[11px] text-[var(--text-muted)]">Stars Removed</div>
+                <div className="rounded-lg bg-[var(--bg-canvas)] p-3.5 min-w-0">
+                  <div className="text-[11px] text-[var(--text-muted)] truncate">Stars Removed</div>
                   <div className="mt-1 font-mono text-xl font-semibold text-[var(--accent-amber)] tabular-nums">
                     {summary.totalStars}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[var(--bg-canvas)] p-3.5">
-                  <div className="text-[11px] text-[var(--text-muted)]">Frames Cleaned</div>
+                <div className="rounded-lg bg-[var(--bg-canvas)] p-3.5 min-w-0">
+                  <div className="text-[11px] text-[var(--text-muted)] truncate">Frames Cleaned</div>
                   <div className="mt-1 font-mono text-xl font-semibold text-[var(--text-primary)] tabular-nums">
                     {summary.frames.toLocaleString()}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[var(--bg-canvas)] p-3.5">
-                  <div className="text-[11px] text-[var(--text-muted)]">MP4 Output</div>
+                <div className="rounded-lg bg-[var(--bg-canvas)] p-3.5 min-w-0">
+                  <div className="text-[11px] text-[var(--text-muted)] truncate">MP4 Output</div>
                   <div className="mt-1 font-mono text-xl font-semibold text-[var(--text-primary)] tabular-nums">
                     {formatBytes(summary.outputBytes)}
                   </div>

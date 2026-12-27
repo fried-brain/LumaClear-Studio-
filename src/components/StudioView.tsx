@@ -167,7 +167,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </p>
         </div>
         <div className="text-xs font-mono text-[var(--text-muted)] shrink-0">
-          On-device processing · SynthID untouched
+          On-device · SynthID headers stripped · Pixels untouched
         </div>
       </div>
 
@@ -202,8 +202,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
       {/* Session KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Media Processed</div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 sm:px-4 py-3.5 min-w-0">
+          <div className="text-xs text-[var(--text-muted)] truncate">Media Processed</div>
           <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
             {doneCount}
           </div>
@@ -213,20 +213,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           )}
         </div>
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Stars Removed</div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 sm:px-4 py-3.5 min-w-0">
+          <div className="text-xs text-[var(--text-muted)] truncate">Stars Removed</div>
           <div className="mt-1 font-mono text-2xl font-semibold text-[var(--accent-amber)] tabular-nums">
             {totalStars}
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Avg Render Time</div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 sm:px-4 py-3.5 min-w-0">
+          <div className="text-xs text-[var(--text-muted)] truncate">Avg Render Time</div>
           <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
             {avgProcSec}s
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Total Output</div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 sm:px-4 py-3.5 min-w-0">
+          <div className="text-xs text-[var(--text-muted)] truncate">Total Output</div>
           <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
             {formatBytes(totalSavedBytes)}
           </div>
@@ -538,7 +538,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
             Use on media you created. If AI generated a clip or image, disclose it when
-            publishing. The hidden SynthID mark is untouched.
+            publishing. SynthID header tags are stripped; pixel-level SynthID stays untouched.
           </span>
           {recentJobs.length === 0 && (
             <button

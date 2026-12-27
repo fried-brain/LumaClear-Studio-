@@ -173,6 +173,11 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
             preservedItems: activeItem.stripResult.preservedItems,
           }
         : null,
+      synthidSummary: {
+        headerTagsDetected: displayReport.synthidHeaderCount,
+        headerTagsRemaining: activeVerified ? activeVerified.synthidHeaderCount : null,
+        pixelLevelWatermark: 'Untouched (cannot be reliably detected or removed in a browser)',
+      },
       untouched: displayReport.untouchedNotices,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -222,7 +227,7 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
           </p>
         </div>
         <div className="text-xs font-mono text-[var(--text-muted)] shrink-0">
-          On-device binary scan · SynthID untouched
+          On-device scan · SynthID headers stripped · Pixels untouched
         </div>
       </div>
 
@@ -293,9 +298,9 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
 
       {displayReport && (
         <div
-          className={`grid gap-6 ${
-            items.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_300px]' : 'grid-cols-1'
-          } items-start`}
+          className={`grid grid-cols-1 gap-6 ${
+            items.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_300px]' : ''
+          } items-start min-w-0`}
         >
           <div className="space-y-5 min-w-0">
             {isSampleActive && (
@@ -315,8 +320,8 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
 
             {/* KPI Summary Strip */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-                <div className="text-xs text-[var(--text-muted)]">Detected Blocks</div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 sm:px-4 py-3.5 min-w-0">
+                <div className="text-xs text-[var(--text-muted)] truncate">Detected Blocks</div>
                 <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
                   {displayReport.items.length}
                 </div>
@@ -326,21 +331,25 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
                   </div>
                 )}
               </div>
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-                <div className="text-xs text-[var(--text-muted)]">AI Indicators</div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 sm:px-4 py-3.5 min-w-0">
+                <div className="text-xs text-[var(--text-muted)] truncate">AI Indicators</div>
                 <div className="mt-1 font-mono text-2xl font-semibold text-[var(--accent-amber)] tabular-nums">
                   {displayReport.aiIndicatorCount}
                 </div>
-                <div className="mt-0.5 text-[11px] font-mono text-[var(--text-muted)]">
-                  {displayReport.c2paPresent
+                <div className="mt-0.5 text-[11px] font-mono text-[var(--text-muted)] break-words">
+                  {displayReport.synthidHeaderPresent
+                    ? activeVerified && activeVerified.synthidHeaderCount === 0
+                      ? 'SynthID header stripped'
+                      : `${displayReport.synthidHeaderCount} SynthID header ${displayReport.synthidHeaderCount === 1 ? 'tag' : 'tags'}`
+                    : displayReport.c2paPresent
                     ? 'C2PA present'
                     : displayReport.promptMetadataPresent
                     ? 'Prompt present'
                     : 'Header scan'}
                 </div>
               </div>
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-                <div className="text-xs text-[var(--text-muted)]">Removable Data</div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 sm:px-4 py-3.5 min-w-0">
+                <div className="text-xs text-[var(--text-muted)] truncate">Removable Data</div>
                 <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
                   {formatBytes(displayReport.removableBytes)}
                 </div>
@@ -350,8 +359,8 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
                   </div>
                 )}
               </div>
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-                <div className="text-xs text-[var(--text-muted)]">Container</div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 sm:px-4 py-3.5 min-w-0">
+                <div className="text-xs text-[var(--text-muted)] truncate">Container</div>
                 <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)]">
                   {displayReport.container}
                 </div>
@@ -520,9 +529,9 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
                     No file-level metadata footprints detected
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
-                    This container does not carry EXIF, XMP, IPTC, prompt text, or
-                    C2PA/JUMBF blocks. Open it in Studio to check for visible corner
-                    watermarks, or remember that invisible SynthID marks remain untouched.
+                    This container does not carry EXIF, XMP, IPTC, prompt text, SynthID
+                    header tags, or C2PA/JUMBF blocks. Open it in Studio for visible marks;
+                    invisible pixel-level SynthID remains untouched.
                   </p>
                 </div>
               ) : (
@@ -641,8 +650,8 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
             </section>
 
             {/* Honest Three-Column Verification Report */}
-            <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-hairline)]">
-              <div className="p-4 sm:p-5 space-y-1.5">
+            <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-hairline)]">
+              <div className="p-4 sm:p-5 space-y-1.5 min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--status-ok)]">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>Removed / Stripped</span>
@@ -650,19 +659,19 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
                 {activeItem?.stripResult ? (
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                     {activeItem.stripResult.removedCount === 0
-                      ? 'No removable container metadata was present. Verified clean on re-scan.'
-                      : `Stripped ${activeItem.stripResult.removedCount} ${activeItem.stripResult.removedCount === 1 ? 'block' : 'blocks'} (${activeItem.stripResult.removedLocations.slice(0, 4).join(', ')}${activeItem.stripResult.removedLocations.length > 4 ? '…' : ''}). Re-scan found ${activeVerified?.removableCount ?? 0} removable items remaining.`}
+                      ? 'No removable container metadata or SynthID header tags were present. Verified clean on re-scan.'
+                      : `Stripped ${activeItem.stripResult.removedCount} ${activeItem.stripResult.removedCount === 1 ? 'block' : 'blocks'} (${activeItem.stripResult.removedLocations.slice(0, 4).join(', ')}${activeItem.stripResult.removedLocations.length > 4 ? '…' : ''}). Re-scan found ${activeVerified?.removableCount ?? 0} removable items and ${activeVerified?.synthidHeaderCount ?? 0} SynthID header tags remaining.`}
                   </p>
                 ) : (
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                     {displayReport.removableCount > 0
-                      ? `${displayReport.removableCount} metadata ${displayReport.removableCount === 1 ? 'block' : 'blocks'} (${formatBytes(displayReport.removableBytes)}) ready to strip losslessly.`
-                      : 'No removable metadata headers found in this file.'}
+                      ? `${displayReport.removableCount} metadata ${displayReport.removableCount === 1 ? 'block' : 'blocks'}${displayReport.synthidHeaderPresent ? ` (including ${displayReport.synthidHeaderCount} SynthID header ${displayReport.synthidHeaderCount === 1 ? 'tag' : 'tags'})` : ''} (${formatBytes(displayReport.removableBytes)}) ready to strip losslessly.`
+                      : 'No removable metadata or SynthID header tags found in this file.'}
                   </p>
                 )}
               </div>
 
-              <div className="p-4 sm:p-5 space-y-1.5">
+              <div className="p-4 sm:p-5 space-y-1.5 min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                   <ShieldCheck className="h-4 w-4 text-[var(--accent-amber)] shrink-0" />
                   <span>Preserved Intact</span>
@@ -674,15 +683,15 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
                 </p>
               </div>
 
-              <div className="p-4 sm:p-5 space-y-1.5">
+              <div className="p-4 sm:p-5 space-y-1.5 min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--status-warn)]">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>Untouched (Invisible Marks)</span>
+                  <span>Untouched (Pixel Watermarks)</span>
                 </div>
                 <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  Invisible pixel-level watermarks such as Google SynthID cannot be
-                  reliably detected or removed locally in a browser and remain
-                  untouched.
+                  SynthID tags in headers and metadata are removed, but invisible
+                  pixel-level SynthID watermarks cannot be reliably detected or
+                  removed locally in a browser and remain untouched.
                 </p>
               </div>
             </section>
@@ -690,7 +699,7 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
 
           {/* Right File List (when inspecting user files) */}
           {items.length > 0 && (
-            <aside className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
+            <aside className="min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
               <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                   Scanned Files

@@ -741,8 +741,8 @@ export const ImageStage: React.FC<ImageStageProps> = ({
             {item.statusText}
           </p>
           {item.footprintSummary && (
-            <p className="text-xs font-mono text-[var(--text-muted)]">
-              {item.footprintSummary} · SynthID untouched
+            <p className="text-xs font-mono text-[var(--text-muted)] break-words">
+              {item.footprintSummary} · Pixel SynthID untouched
             </p>
           )}
         </div>

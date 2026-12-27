@@ -132,6 +132,11 @@ function summarizeFootprintReport(report: FootprintReport): string {
     return 'Header scan: no metadata footprints found';
   }
   const parts: string[] = [];
+  if (report.synthidHeaderPresent) {
+    parts.push(
+      `SynthID header ${report.synthidHeaderCount === 1 ? 'tag' : 'tags'}`
+    );
+  }
   if (report.c2paPresent) parts.push('C2PA / JUMBF');
   if (report.promptMetadataPresent) parts.push('AI prompt text');
   if (report.aiIndicatorCount > 0 && parts.length === 0) {
@@ -1490,7 +1495,7 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] flex">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -1611,7 +1616,7 @@ export default function App() {
         <main
           id="main-content"
           tabIndex={-1}
-          className={`flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 focus:outline-none ${
+          className={`flex-1 w-full min-w-0 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 focus:outline-none ${
             studioHasStickyBar
               ? 'pb-[calc(11.5rem+env(safe-area-inset-bottom))] lg:pb-24'
               : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8'

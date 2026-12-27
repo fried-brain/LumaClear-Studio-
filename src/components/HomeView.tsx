@@ -39,8 +39,8 @@ const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
   },
   {
     id: 'faq-synthid',
-    q: 'What happens to invisible watermarks like Google SynthID?',
-    a: 'Invisible pixel-level watermarks such as SynthID cannot be reliably detected or removed locally in a browser, and they remain completely untouched. Every cleanup report separates removed metadata and visible marks from untouched invisible marks so you always know what changed.',
+    q: 'What happens to SynthID headers and invisible watermarks?',
+    a: 'SynthID references inside container headers and metadata (such as C2PA/JUMBF assertions, XMP tags, and text chunks) are detected and stripped losslessly. Invisible pixel-level SynthID watermarks cannot be reliably detected or removed locally in a browser and remain untouched.',
   },
   {
     id: 'faq-logos',
@@ -66,7 +66,7 @@ const FORMAT_MATRIX = [
     eraser: 'Yes',
     lossless: 'Yes (chunk strip)',
     c2pa: 'caBX, tEXt, iTXt, zTXt, eXIf',
-    synthid: 'Untouched',
+    synthid: 'Headers stripped · Pixels untouched',
   },
   {
     format: 'JPEG',
@@ -74,7 +74,7 @@ const FORMAT_MATRIX = [
     eraser: 'Yes',
     lossless: 'Yes (APP/COM strip)',
     c2pa: 'APP1 EXIF/XMP, APP11, APP13',
-    synthid: 'Untouched',
+    synthid: 'Headers stripped · Pixels untouched',
   },
   {
     format: 'WebP',
@@ -82,7 +82,7 @@ const FORMAT_MATRIX = [
     eraser: 'Yes',
     lossless: 'Yes (RIFF + VP8X sync)',
     c2pa: 'EXIF, XMP, C2PA, JUMB',
-    synthid: 'Untouched',
+    synthid: 'Headers stripped · Pixels untouched',
   },
   {
     format: 'MP4 / MOV',
@@ -90,7 +90,7 @@ const FORMAT_MATRIX = [
     eraser: 'Manual tap tracking',
     lossless: 'Yes (free-box pad)',
     c2pa: 'udta, meta, XMP/C2PA uuid',
-    synthid: 'Untouched',
+    synthid: 'Headers stripped · Pixels untouched',
   },
   {
     format: 'WebM',
@@ -98,7 +98,7 @@ const FORMAT_MATRIX = [
     eraser: 'Manual tap tracking',
     lossless: 'Re-export in Studio',
     c2pa: 'EBML header scan',
-    synthid: 'Untouched',
+    synthid: 'Scan only · Pixels untouched',
   },
 ];
 
@@ -231,10 +231,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   };
 
   return (
-    <div className="space-y-9 sm:space-y-14 lg:space-y-16">
+    <div className="w-full min-w-0 space-y-9 sm:space-y-14 lg:space-y-16">
       {/* 1. Hero Split */}
-      <section className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-8 lg:gap-10 items-stretch">
-        <div className="flex flex-col justify-center space-y-6">
+      <section className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-8 lg:gap-10 items-stretch min-w-0">
+        <div className="flex flex-col justify-center space-y-6 min-w-0">
           <div className="space-y-4">
             <p className="text-xs font-mono text-[var(--accent-amber)] tracking-wide">
               On-device media cleanup studio
@@ -255,11 +255,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => onNavigate('studio')}
-              className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg bg-[var(--accent-amber-fill)] px-5 py-3 text-sm font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition whitespace-nowrap shrink-0"
+              className="w-full max-w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg bg-[var(--accent-amber-fill)] px-5 py-3 text-sm font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition sm:whitespace-nowrap shrink-0"
             >
               <span>Open Studio</span>
               <ArrowRight className="h-4 w-4 shrink-0" />
@@ -267,7 +267,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('footprints')}
-              className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition whitespace-nowrap shrink-0"
+              className="w-full max-w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition sm:whitespace-nowrap shrink-0"
             >
               <ShieldCheck className="h-4 w-4 text-[var(--accent-amber)] shrink-0" />
               <span>Inspect Footprints</span>
@@ -277,14 +277,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <p className="text-xs font-mono text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>Zero server uploads</span>
             <span aria-hidden="true">·</span>
-            <span>No account required</span>
+            <span>SynthID headers stripped</span>
             <span aria-hidden="true">·</span>
-            <span>SynthID stays untouched</span>
+            <span>Pixel SynthID untouched</span>
           </p>
         </div>
 
         {/* Live Interactive Before/After Demo Card (Zero Stock Photos) */}
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 flex flex-col justify-between">
+        <div className="w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 flex flex-col justify-between overflow-hidden">
           <div
             ref={demoRef}
             onPointerDown={(e) => {
@@ -304,7 +304,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onPointerCancel={() => {
               draggingRef.current = false;
             }}
-            className="relative flex-1 min-h-[260px] aspect-[16/10.5] rounded-lg overflow-hidden bg-[#0b0e14] cursor-ew-resize select-none touch-none"
+            className="relative w-full aspect-[16/10] sm:flex-1 sm:min-h-[260px] sm:aspect-[16/10.5] rounded-lg overflow-hidden bg-[#0b0e14] cursor-ew-resize select-none touch-none"
           >
             {/* Cleaned layer (right) */}
             <div className="absolute inset-0">
@@ -374,7 +374,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         aria-label="Core specifications"
         className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
       >
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-4">
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 sm:px-5 py-4 min-w-0">
           <div className="font-mono text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tabular-nums">
             0 B
           </div>
@@ -382,7 +382,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             Uploaded to external servers
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-4">
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 sm:px-5 py-4 min-w-0">
           <div className="font-mono text-2xl sm:text-3xl font-semibold text-[var(--accent-amber)] tabular-nums">
             6
           </div>
@@ -390,7 +390,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             Video &amp; image formats supported
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-4">
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 sm:px-5 py-4 min-w-0">
           <div className="font-mono text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tabular-nums">
             2
           </div>
@@ -398,7 +398,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             Modes: lossless strip &amp; full clean
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-4">
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 sm:px-5 py-4 min-w-0">
           <div className="font-mono text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tabular-nums">
             100%
           </div>
@@ -409,7 +409,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </section>
 
       {/* 3. Asymmetric Bento Feature Grid with Interactive Previews */}
-      <section className="space-y-5">
+      <section className="space-y-5 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
@@ -421,7 +421,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
           {/* Card 01: Marquee Video & Image Star Removal (col-span-2) */}
           <article className="lg:col-span-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 min-w-0">
@@ -705,7 +705,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             How it works
           </h2>
         </div>
-        <div className="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-hairline)]">
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-hairline)]">
           <div className="p-5 sm:p-6 space-y-2">
             <div className="font-mono text-xs text-[var(--accent-amber)]">01</div>
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
@@ -753,22 +753,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Exact capabilities per container format—including honest limits on invisible watermarks.
             </p>
           </div>
-          <span className="text-xs font-mono text-[var(--status-warn)] whitespace-nowrap">
-            SynthID is never altered
+          <span className="text-xs font-mono text-[var(--status-warn)] sm:whitespace-nowrap">
+            SynthID headers stripped · pixels untouched
           </span>
         </div>
 
         {/* Mobile Card List (phones) */}
         <div className="md:hidden divide-y divide-[var(--border-hairline)]">
           {FORMAT_MATRIX.map((row) => (
-            <div key={row.format} className="p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
+            <div key={row.format} className="p-4 space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <span className="font-mono text-sm font-semibold text-[var(--text-primary)]">
                   {row.format}
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs text-[var(--status-warn)] font-medium">
-                  <Minus className="h-3.5 w-3.5" />
-                  SynthID {row.synthid}
+                <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-warn)] font-medium">
+                  <Minus className="h-3.5 w-3.5 shrink-0" />
+                  <span>{row.synthid}</span>
                 </span>
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
@@ -808,7 +808,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <th className="py-3 px-4 whitespace-nowrap">Manual Eraser</th>
                 <th className="py-3 px-4 whitespace-nowrap">Lossless Metadata Strip</th>
                 <th className="py-3 px-4 whitespace-nowrap">Inspected Headers</th>
-                <th className="py-3 px-5 text-right whitespace-nowrap">Invisible SynthID</th>
+                <th className="py-3 px-5 text-right whitespace-nowrap">SynthID Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -846,8 +846,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </section>
 
       {/* 6. Privacy Guarantees & Interactive FAQ Accordion */}
-      <section className="grid lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-6 items-start">
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] divide-y divide-[var(--border-hairline)]">
+      <section className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-6 items-start min-w-0">
+        <div className="min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] divide-y divide-[var(--border-hairline)]">
           <div className="px-5 py-4">
             <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               Privacy guarantees
@@ -884,14 +884,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 Honest technical limits
               </h3>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                No fabricated AI probability scores. Invisible SynthID watermarks
-                remain untouched, and AI disclosure is encouraged when publishing.
+                No fabricated AI scores. SynthID header tags are stripped, while
+                invisible pixel-level SynthID remains untouched. Disclose AI use
+                when publishing.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
+        <div className="min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
           <div className="px-5 py-4 border-b border-[var(--border-hairline)]">
             <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               Frequently asked questions
@@ -962,7 +963,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <footer className="pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
         <p>
           Use on media you created. If AI generated a clip or image, disclose it
-          when publishing. The hidden SynthID mark is untouched.
+          when publishing. SynthID header tags are stripped; invisible pixel-level SynthID stays untouched.
         </p>
         <p className="sm:shrink-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span>

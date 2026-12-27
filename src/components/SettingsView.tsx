@@ -340,7 +340,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           LumaClear Studio processes videos entirely inside your browser via WebCodecs and Web Workers. Video files are never uploaded to any server.
         </p>
         <p>
-          Use only on videos you created or have permission to edit. The invisible SynthID watermark remains completely untouched.
+          Use only on media you created or have permission to edit. SynthID references in file headers and metadata are detected and stripped losslessly; invisible pixel-level SynthID remains untouched.
         </p>
         <p className="pt-1 text-[var(--text-muted)]">
           Built by{' '}

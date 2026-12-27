@@ -367,42 +367,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <>
       {/* KPI Strip */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-          <div className="text-xs text-[var(--text-muted)]">Videos Processed</div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 min-w-0">
+          <div className="text-xs text-[var(--text-muted)] truncate">Videos Processed</div>
           <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tabular-nums">
             {kpis.videos}
           </div>
-          <div className="mt-1 text-xs text-[var(--text-secondary)] font-mono tabular-nums">
+          <div className="mt-1 text-xs text-[var(--text-secondary)] font-mono tabular-nums break-words">
             {kpis.doneCount} completed · {kpis.audioPct}% audio kept
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-          <div className="text-xs text-[var(--text-muted)]">Stars Removed</div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 min-w-0">
+          <div className="text-xs text-[var(--text-muted)] truncate">Stars Removed</div>
           <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-semibold text-[var(--accent-amber)] tabular-nums">
             {kpis.totalStars}
           </div>
-          <div className="mt-1 text-xs text-[var(--text-secondary)] font-mono tabular-nums">
+          <div className="mt-1 text-xs text-[var(--text-secondary)] font-mono tabular-nums break-words">
             {kpis.stamps} stamps · {kpis.drawn} drawn
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-          <div className="text-xs text-[var(--text-muted)]">Total Frames Cleaned</div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 min-w-0">
+          <div className="text-xs text-[var(--text-muted)] truncate">Total Frames Cleaned</div>
           <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tabular-nums">
             {kpis.frames.toLocaleString()}
           </div>
-          <div className="mt-1 text-xs text-[var(--text-secondary)] font-mono tabular-nums">
+          <div className="mt-1 text-xs text-[var(--text-secondary)] font-mono tabular-nums break-words">
             Full-resolution YUV420 repair
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-          <div className="text-xs text-[var(--text-muted)]">Avg Render Time</div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 min-w-0">
+          <div className="text-xs text-[var(--text-muted)] truncate">Avg Render Time</div>
           <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tabular-nums">
             {kpis.avgSec}s
           </div>
-          <div className="mt-1 text-xs text-[var(--text-secondary)] font-mono tabular-nums">
+          <div className="mt-1 text-xs text-[var(--text-secondary)] font-mono tabular-nums break-words">
             {formatBytes(kpis.outputBytes)} total MP4 output
           </div>
         </div>
@@ -411,7 +411,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Charts Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
         {/* Timeline Area Chart */}
-        <div className="xl:col-span-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5">
+        <div className="xl:col-span-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 mb-4">
             <div>
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">

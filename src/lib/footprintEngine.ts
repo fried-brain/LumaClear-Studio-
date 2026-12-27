@@ -18,13 +18,15 @@ const UUID_ADOBE_XMP_ALT = '0537cdab9d0c4431a72a1d1f26646158';
 
 // Real AI provenance keywords & generator signatures
 const AI_PATTERN =
-  /\b(comfyui|automatic1111|a1111|stable[\s_-]?diffusion|sdxl|flux\.?1|midjourney|dall[·\-\s]?e|firefly|adobe\s+firefly|gemini|imagen|veo\b|sora\b|runwayml|runway\b|kling|luma\s*dream|pika\b|hailuo|minimax|leonardo\.ai|ideogram|grok\s+imagine|synthid|c2pa|jumbf|trainedalgorithmicmedia|compositewithtrainedalgorithmicmedia|algorithmicmedia|digitalSourceType|ai[\s_-]?generated|negative prompt|cfg scale|denoising strength|sampler:|steps:\s*\d+)\b/i;
+  /\b(comfyui|automatic1111|a1111|stable[\s_-]?diffusion|sdxl|flux\.?1|midjourney|dall[·\-\s]?e|firefly|adobe\s+firefly|gemini|imagen|veo\b|sora\b|runwayml|runway\b|kling|luma\s*dream|pika\b|hailuo|minimax|leonardo\.ai|ideogram|grok\s+imagine|synth[\s_-]?id|deepmind|c2pa|jumbf|trainedalgorithmicmedia|compositewithtrainedalgorithmicmedia|algorithmicmedia|digitalSourceType|ai[\s_-]?generated|negative prompt|cfg scale|denoising strength|sampler:|steps:\s*\d+)\b/i;
+
+const SYNTHID_HEADER_PATTERN = /\b(synth[\s_-]?id|deepmind\s+synth[\s_-]?id)\b/i;
 
 const PROMPT_KEY_PATTERN =
   /^(parameters|prompt|workflow|negative_prompt|comment|description|usercomment|sd-metadata|invokeai_metadata|dream|nai-generation)$/i;
 
 const DEFAULT_UNTOUCHED_NOTICES = [
-  'Invisible pixel-level watermarks (such as Google SynthID) cannot be reliably detected or removed locally and remain untouched.',
+  'SynthID references in container headers/metadata are detected and stripped losslessly; invisible pixel-level SynthID watermarks cannot be reliably detected or removed locally and remain untouched.',
   'AI disclosures are recommended when publishing generated or AI-edited media.',
 ];
 
@@ -806,8 +808,8 @@ function stripMp4(bytes: Uint8Array): { out: Uint8Array; removedLocations: strin
           offset = box.end;
           continue;
         }
-        const txt = extractReadableText(out.subarray(payloadStart + 16, box.end), 2048);
-        if (/c2pa|jumbf|<x:xmpmeta|digitalSourceType/i.test(txt)) {
+        const txt = extractReadableText(out.subarray(payloadStart + 16, box.end), 4096);
+        if (/c2pa|jumbf|<x:xmpmeta|digitalSourceType|synth[\s_-]?id/i.test(txt)) {
           neutralize(box, `MP4 ${boxPath}`);
           offset = box.end;
           continue;
@@ -906,6 +908,9 @@ export async function inspectMediaFootprints(file: File | Blob, nameOverride?: s
 
   const removableItems = items.filter((it) => it.removable);
   const aiIndicatorCount = items.filter((it) => it.isAiIndicator).length;
+  const synthidHeaderCount = items.filter((it) =>
+    SYNTHID_HEADER_PATTERN.test(`${it.location} ${it.key} ${it.preview}`)
+  ).length;
   const removableBytes = removableItems.reduce((sum, it) => sum + it.byteSize, 0);
 
   return {
@@ -921,6 +926,8 @@ export async function inspectMediaFootprints(file: File | Blob, nameOverride?: s
     c2paPresent: items.some((it) => it.category === 'c2pa'),
     promptMetadataPresent: items.some((it) => it.category === 'prompt'),
     aiLabelPresent: items.some((it) => it.isAiIndicator && it.category === 'metadata'),
+    synthidHeaderPresent: synthidHeaderCount > 0,
+    synthidHeaderCount,
     iccProfilePresent,
     supportedForLosslessStrip,
     untouchedNotices: [...DEFAULT_UNTOUCHED_NOTICES],
@@ -1020,7 +1027,7 @@ export function createSampleFootprintReport(): FootprintReport {
       category: 'c2pa',
       location: 'PNG caBX',
       key: 'C2PA / JUMBF Manifest',
-      preview: 'Claim generator: Google Gemini / Imagen · DigitalSourceType: trainedAlgorithmicMedia',
+      preview: 'Claim generator: Google Gemini / Imagen · SynthID header assertion · DigitalSourceType: trainedAlgorithmicMedia',
       byteSize: 18420,
       isAiIndicator: true,
       removable: true,
@@ -1073,6 +1080,8 @@ export function createSampleFootprintReport(): FootprintReport {
     c2paPresent: true,
     promptMetadataPresent: true,
     aiLabelPresent: true,
+    synthidHeaderPresent: true,
+    synthidHeaderCount: 1,
     iccProfilePresent: true,
     supportedForLosslessStrip: true,
     untouchedNotices: [...DEFAULT_UNTOUCHED_NOTICES],

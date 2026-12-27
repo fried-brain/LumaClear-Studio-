@@ -93,6 +93,8 @@ export interface FootprintReport {
   c2paPresent: boolean;
   promptMetadataPresent: boolean;
   aiLabelPresent: boolean;
+  synthidHeaderPresent: boolean;
+  synthidHeaderCount: number;
   iccProfilePresent: boolean;
   supportedForLosslessStrip: boolean;
   untouchedNotices: string[];
