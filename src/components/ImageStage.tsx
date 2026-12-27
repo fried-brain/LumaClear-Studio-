@@ -5,9 +5,12 @@ import {
   Columns2,
   Crosshair,
   Download,
+  Eraser,
   Hand,
   RefreshCw,
   RotateCcw,
+  Search,
+  ShieldCheck,
   Sliders,
   Trash2,
 } from 'lucide-react';
@@ -22,7 +25,12 @@ interface ImageStageProps {
   onImageTap: (pt: { cx: number; cy: number }) => void;
   onUndoTap: () => void;
   onClearTaps: () => void;
+  onAddRegion: (rect: { x: number; y: number; width: number; height: number }) => void;
+  onUndoRegion: () => void;
+  onClearRegions: () => void;
   onReExportFormat: () => void;
+  onInspectFootprints?: () => void;
+  onStripMetadataOnly?: () => void;
 }
 
 type CompareMode = 'split' | 'hold';
@@ -54,7 +62,12 @@ export const ImageStage: React.FC<ImageStageProps> = ({
   onImageTap,
   onUndoTap,
   onClearTaps,
+  onAddRegion,
+  onUndoRegion,
+  onClearRegions,
   onReExportFormat,
+  onInspectFootprints,
+  onStripMetadataOnly,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -63,11 +76,19 @@ export const ImageStage: React.FC<ImageStageProps> = ({
   const downSpotRef = useRef<{ cx: number; cy: number } | null>(null);
   const heldRef = useRef(false);
   const draggingSplitRef = useRef(false);
+  const dragBoxStartRef = useRef<{ cx: number; cy: number } | null>(null);
 
   const [compareMode, setCompareMode] = useState<CompareMode>('split');
   const [splitPct, setSplitPct] = useState(50);
   const [showingBefore, setShowingBefore] = useState(false);
   const [manualTapArmed, setManualTapArmed] = useState(false);
+  const [eraseArmed, setEraseArmed] = useState(false);
+  const [draftBox, setDraftBox] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const [animating, setAnimating] = useState(false);
   const [tagLabel, setTagLabel] = useState<{ text: string; good: boolean } | null>(
     null
@@ -76,8 +97,10 @@ export const ImageStage: React.FC<ImageStageProps> = ({
   const w = item.width || 1024;
   const h = item.height || 1024;
   const manualCount = item.manualTapCount || 0;
-  const pickActive = item.pickMode || manualTapArmed;
-  const splitActive = item.done && !animating && compareMode === 'split' && !pickActive;
+  const regionCount = item.manualRegionCount || 0;
+  const pickActive = !eraseArmed && (item.pickMode || manualTapArmed);
+  const splitActive =
+    item.done && !animating && compareMode === 'split' && !pickActive && !eraseArmed;
 
   const fitCanvas = () => {
     const c = canvasRef.current;
@@ -238,8 +261,25 @@ export const ImageStage: React.FC<ImageStageProps> = ({
 
   useEffect(() => {
     setManualTapArmed(false);
+    setEraseArmed(false);
+    setDraftBox(null);
     setShowingBefore(false);
   }, [item.job.id]);
+
+  // Escape exits active Tap Star or Erase Region tool mode cleanly
+  useEffect(() => {
+    if (!manualTapArmed && !eraseArmed) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setManualTapArmed(false);
+        setEraseArmed(false);
+        setDraftBox(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [manualTapArmed, eraseArmed]);
 
   useEffect(() => {
     if (item.revealNonce > 0 && item.done) {
@@ -257,7 +297,9 @@ export const ImageStage: React.FC<ImageStageProps> = ({
       fitCanvas();
       drawRect({ x: 0, y: 0, w, h }, !item.done || showingBefore);
     }
-    if (pickActive) {
+    if (eraseArmed) {
+      setTagLabel({ text: 'Drag a box over any logo', good: false });
+    } else if (pickActive) {
       setTagLabel({ text: 'Tap the star', good: false });
     } else if (!item.done && item.beforeCanvas) {
       setTagLabel({ text: 'Source preview', good: false });
@@ -266,18 +308,19 @@ export const ImageStage: React.FC<ImageStageProps> = ({
     } else if (item.done && showingBefore) {
       setTagLabel({ text: 'Before', good: false });
     } else if (item.done) {
+      const editTotal = item.job.totalStarsRemoved + regionCount;
       setTagLabel({
         text:
-          item.job.totalStarsRemoved === 1
-            ? '1 star removed'
-            : item.job.totalStarsRemoved > 1
-            ? `${item.job.totalStarsRemoved} stars removed`
+          editTotal === 1
+            ? '1 mark removed'
+            : editTotal > 1
+            ? `${editTotal} marks removed`
             : 'Cleaned preview',
-        good: item.job.totalStarsRemoved > 0,
+        good: editTotal > 0,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item.beforeCanvas, item.afterCanvas, item.done, pickActive, compareMode, showingBefore, w, h]);
+  }, [item.beforeCanvas, item.afterCanvas, item.done, pickActive, eraseArmed, compareMode, showingBefore, regionCount, w, h]);
 
   useEffect(() => {
     const st = stageRef.current;
@@ -313,6 +356,14 @@ export const ImageStage: React.FC<ImageStageProps> = ({
   const handlePointerDown = (e: React.PointerEvent) => {
     if (item.busy || animating) return;
 
+    if (eraseArmed) {
+      const pt = spotFromEvent(e);
+      dragBoxStartRef.current = pt;
+      setDraftBox({ x: pt.cx, y: pt.cy, width: 0, height: 0 });
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      return;
+    }
+
     if (pickActive) {
       const pt = spotFromEvent(e);
       onImageTap(pt);
@@ -338,12 +389,39 @@ export const ImageStage: React.FC<ImageStageProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    if (dragBoxStartRef.current && eraseArmed) {
+      const pt = spotFromEvent(e);
+      const s = dragBoxStartRef.current;
+      setDraftBox({
+        x: Math.min(s.cx, pt.cx),
+        y: Math.min(s.cy, pt.cy),
+        width: Math.abs(pt.cx - s.cx),
+        height: Math.abs(pt.cy - s.cy),
+      });
+      return;
+    }
     if (draggingSplitRef.current && splitActive) {
       updateSplitFromClientX(e.clientX);
     }
   };
 
   const handlePointerRelease = (e: React.PointerEvent) => {
+    if (dragBoxStartRef.current) {
+      const s = dragBoxStartRef.current;
+      dragBoxStartRef.current = null;
+      const pt = spotFromEvent(e);
+      const rect = {
+        x: Math.min(s.cx, pt.cx),
+        y: Math.min(s.cy, pt.cy),
+        width: Math.abs(pt.cx - s.cx),
+        height: Math.abs(pt.cy - s.cy),
+      };
+      setDraftBox(null);
+      if (rect.width >= 6 && rect.height >= 6) {
+        onAddRegion(rect);
+      }
+      return;
+    }
     if (draggingSplitRef.current) {
       draggingSplitRef.current = false;
       return;
@@ -379,7 +457,7 @@ export const ImageStage: React.FC<ImageStageProps> = ({
             width: `min(100%, calc(56vh * ${(w / h).toFixed(4)}))`,
           }}
           className={`relative rounded-lg overflow-hidden bg-black select-none touch-none ${
-            pickActive
+            pickActive || eraseArmed
               ? 'cursor-crosshair ring-2 ring-[#F59E0B]'
               : splitActive
               ? 'cursor-ew-resize'
@@ -440,7 +518,7 @@ export const ImageStage: React.FC<ImageStageProps> = ({
                       setSplitPct((p) => Math.min(98, p + 4));
                     }
                   }}
-                  className="pointer-events-auto absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-[#F2C94C] text-[#0B0E14] shadow-lg ring-2 ring-[#0B0E14]/60 focus:outline-none focus:ring-4 focus:ring-white/80"
+                  className="pointer-events-auto absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-12 w-12 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-[var(--accent-amber-fill)] text-[var(--accent-amber-ink)] shadow-lg ring-2 ring-[#0B0E14]/60 focus:outline-none focus:ring-4 focus:ring-white/80"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 -mr-0.5" />
                   <ChevronRight className="h-3.5 w-3.5 -ml-0.5" />
@@ -449,7 +527,7 @@ export const ImageStage: React.FC<ImageStageProps> = ({
               <div className="pointer-events-none absolute top-3 left-3 rounded bg-black/75 px-2 py-0.5 text-[11px] font-medium text-white">
                 Before
               </div>
-              <div className="pointer-events-none absolute top-3 right-3 rounded bg-[#F2C94C] px-2 py-0.5 text-[11px] font-semibold text-[#0B0E14]">
+              <div className="pointer-events-none absolute top-3 right-3 rounded bg-[var(--accent-amber-fill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-amber-ink)]">
                 Cleaned
               </div>
             </>
@@ -457,9 +535,9 @@ export const ImageStage: React.FC<ImageStageProps> = ({
 
           {tagLabel && !splitActive && (
             <div
-              className={`pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-md text-xs font-semibold tracking-wide whitespace-nowrap ${
+              className={`pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 max-w-[calc(100%-1.5rem)] text-center px-3 py-1 rounded-md text-xs font-semibold tracking-wide ${
                 tagLabel.good
-                  ? 'bg-[#F2C94C] text-[#0B0E14]'
+                  ? 'bg-[var(--accent-amber-fill)] text-[var(--accent-amber-ink)]'
                   : 'bg-black/75 text-white'
               }`}
             >
@@ -467,10 +545,29 @@ export const ImageStage: React.FC<ImageStageProps> = ({
             </div>
           )}
 
-          {pickActive && !item.busy && (
-            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-md bg-black/80 px-3 py-1.5 text-xs text-white whitespace-nowrap">
-              <Crosshair className="h-3.5 w-3.5 text-[#F2C94C]" />
-              <span>Click the center of any visible star</span>
+          {draftBox && eraseArmed && (
+            <div
+              className="pointer-events-none absolute border-2 border-[#F2C94C] bg-[#F2C94C]/20"
+              style={{
+                left: `${(draftBox.x / w) * 100}%`,
+                top: `${(draftBox.y / h) * 100}%`,
+                width: `${(draftBox.width / w) * 100}%`,
+                height: `${(draftBox.height / h) * 100}%`,
+              }}
+            />
+          )}
+
+          {eraseArmed && !item.busy && !draftBox && (
+            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[calc(100%-1.5rem)] flex items-center justify-center gap-1.5 rounded-md bg-black/80 px-3 py-1.5 text-xs text-white text-center leading-tight">
+              <Eraser className="h-3.5 w-3.5 text-[#F2C94C] shrink-0" />
+              <span>Drag a box around any corner logo or text mark</span>
+            </div>
+          )}
+
+          {pickActive && !eraseArmed && !item.busy && (
+            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[calc(100%-1.5rem)] flex items-center justify-center gap-1.5 rounded-md bg-black/80 px-3 py-1.5 text-xs text-white text-center leading-tight">
+              <Crosshair className="h-3.5 w-3.5 text-[#F2C94C] shrink-0" />
+              <span>Tap the center of any visible star</span>
             </div>
           )}
         </div>
@@ -478,9 +575,9 @@ export const ImageStage: React.FC<ImageStageProps> = ({
 
       {/* Compare & Tap Toolbar */}
       {(item.done || item.pickMode) && !animating && (
-        <div className="px-4 sm:px-5 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="px-4 sm:px-5 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2.5">
           <div
-            className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5"
+            className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1 sm:p-0.5 gap-1 sm:gap-0"
             role="group"
             aria-label="Comparison view mode"
           >
@@ -489,69 +586,114 @@ export const ImageStage: React.FC<ImageStageProps> = ({
               onClick={() => {
                 setCompareMode('split');
                 setManualTapArmed(false);
+                setEraseArmed(false);
               }}
-              aria-pressed={compareMode === 'split' && !manualTapArmed}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition whitespace-nowrap ${
-                compareMode === 'split' && !manualTapArmed
+              aria-pressed={compareMode === 'split' && !manualTapArmed && !eraseArmed}
+              className={`inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-md px-2.5 py-2 sm:py-1 text-xs font-medium transition leading-tight text-center ${
+                compareMode === 'split' && !manualTapArmed && !eraseArmed
                   ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Columns2 className="h-3.5 w-3.5" />
-              Split Slider
+              <Columns2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Split Slider</span>
             </button>
             <button
               type="button"
               onClick={() => {
                 setCompareMode('hold');
                 setManualTapArmed(false);
+                setEraseArmed(false);
               }}
-              aria-pressed={compareMode === 'hold' && !manualTapArmed}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition whitespace-nowrap ${
-                compareMode === 'hold' && !manualTapArmed
+              aria-pressed={compareMode === 'hold' && !manualTapArmed && !eraseArmed}
+              className={`inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-md px-2.5 py-2 sm:py-1 text-xs font-medium transition leading-tight text-center ${
+                compareMode === 'hold' && !manualTapArmed && !eraseArmed
                   ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Hand className="h-3.5 w-3.5" />
-              Hold Compare
+              <Hand className="h-3.5 w-3.5 shrink-0" />
+              <span>Hold Compare</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
             <button
               type="button"
-              onClick={() => setManualTapArmed((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition whitespace-nowrap ${
+              onClick={() => {
+                setEraseArmed(false);
+                setManualTapArmed((v) => !v);
+              }}
+              className={`w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 sm:py-1 text-xs font-medium transition ${
                 manualTapArmed
                   ? 'border-[#F59E0B] bg-[#F59E0B]/15 text-[#F59E0B]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)]'
               }`}
             >
-              <Crosshair className="h-3.5 w-3.5" />
-              {manualTapArmed ? 'Done Tapping' : 'Tap Star'}
+              <Crosshair className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span>{manualTapArmed ? 'Done Tapping' : 'Tap Star'}</span>
             </button>
 
             <button
               type="button"
-              disabled={manualCount === 0 || item.busy}
-              onClick={onUndoTap}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap"
+              onClick={() => {
+                setManualTapArmed(false);
+                setEraseArmed((v) => !v);
+              }}
+              className={`w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 sm:py-1 text-xs font-medium transition ${
+                eraseArmed
+                  ? 'border-[#F59E0B] bg-[#F59E0B]/15 text-[#F59E0B]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)]'
+              }`}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Undo{manualCount > 0 ? ` (${manualCount})` : ''}
+              <Eraser className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span>{eraseArmed ? 'Done Erasing' : 'Erase Region'}</span>
             </button>
 
             {manualCount > 0 && (
-              <button
-                type="button"
-                disabled={item.busy}
-                onClick={onClearTaps}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-err)] hover:border-[var(--status-err)] transition disabled:opacity-35 whitespace-nowrap"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Clear Taps
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={item.busy}
+                  onClick={onUndoTap}
+                  className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 sm:py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition disabled:opacity-35"
+                >
+                  <RotateCcw className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+                  <span>Undo Tap ({manualCount})</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={item.busy}
+                  onClick={onClearTaps}
+                  className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 sm:py-1 text-xs text-[var(--text-muted)] hover:text-[var(--status-err)] hover:border-[var(--status-err)] transition disabled:opacity-35"
+                >
+                  <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+                  <span>Clear Taps</span>
+                </button>
+              </>
+            )}
+
+            {regionCount > 0 && (
+              <>
+                <button
+                  type="button"
+                  disabled={item.busy}
+                  onClick={onUndoRegion}
+                  className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 sm:py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition disabled:opacity-35"
+                >
+                  <RotateCcw className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+                  <span>Undo Box ({regionCount})</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={item.busy}
+                  onClick={onClearRegions}
+                  className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 sm:py-1 text-xs text-[var(--text-muted)] hover:text-[var(--status-err)] hover:border-[var(--status-err)] transition disabled:opacity-35"
+                >
+                  <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+                  <span>Clear Boxes</span>
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -582,39 +724,70 @@ export const ImageStage: React.FC<ImageStageProps> = ({
           </div>
           <div className="text-xs font-mono text-[var(--text-secondary)] tabular-nums shrink-0">
             {item.job.stampsRemoved} auto · {manualCount} tap{manualCount === 1 ? '' : 's'}
+            {regionCount > 0 ? ` · ${regionCount} box${regionCount === 1 ? '' : 'es'}` : ''}
           </div>
         </div>
 
-        <p
-          className={`text-sm ${
-            item.statusTone === 'ok'
-              ? 'text-[var(--status-ok)]'
-              : item.statusTone === 'warn'
-              ? 'text-[var(--status-warn)]'
-              : 'text-[var(--text-secondary)]'
-          }`}
-        >
-          {item.statusText}
-        </p>
+        <div className="space-y-1">
+          <p
+            className={`text-sm ${
+              item.statusTone === 'ok'
+                ? 'text-[var(--status-ok)]'
+                : item.statusTone === 'warn'
+                ? 'text-[var(--status-warn)]'
+                : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            {item.statusText}
+          </p>
+          {item.footprintSummary && (
+            <p className="text-xs font-mono text-[var(--text-muted)]">
+              {item.footprintSummary} · SynthID untouched
+            </p>
+          )}
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 pt-1">
           <button
             type="button"
             disabled={!item.done || item.busy || !item.outputBlob}
             onClick={onSaveImage}
-            className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition disabled:opacity-40 disabled:cursor-not-allowed leading-tight text-center sm:whitespace-nowrap shrink-0"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4 shrink-0" />
             <span>Save {item.job.codec ? item.job.codec.toUpperCase() : 'Image'}</span>
           </button>
+
+          {onStripMetadataOnly && (
+            <button
+              type="button"
+              disabled={item.busy || item.stripBusy}
+              onClick={onStripMetadataOnly}
+              className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition disabled:opacity-40 leading-tight text-center sm:whitespace-nowrap shrink-0"
+            >
+              <ShieldCheck className="h-4 w-4 text-[var(--accent-amber)] shrink-0" />
+              <span>{item.stripBusy ? 'Stripping…' : 'Strip Metadata Only'}</span>
+            </button>
+          )}
+
+          {onInspectFootprints && (
+            <button
+              type="button"
+              onClick={onInspectFootprints}
+              className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition leading-tight text-center sm:whitespace-nowrap shrink-0"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span>Inspect Footprints</span>
+            </button>
+          )}
 
           <button
             type="button"
             disabled={!item.done || item.busy || item.job.totalStarsRemoved === 0}
             onClick={onReplayReveal}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition disabled:opacity-40 disabled:cursor-not-allowed leading-tight text-center sm:whitespace-nowrap shrink-0"
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-4 w-4 shrink-0" />
             <span>Play Reveal</span>
           </button>
 
@@ -622,9 +795,9 @@ export const ImageStage: React.FC<ImageStageProps> = ({
             type="button"
             disabled={!item.done || item.busy}
             onClick={onReExportFormat}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition disabled:opacity-40 disabled:cursor-not-allowed leading-tight text-center sm:whitespace-nowrap shrink-0"
           >
-            <Sliders className="h-4 w-4" />
+            <Sliders className="h-4 w-4 shrink-0" />
             <span>Re-export Format</span>
           </button>
         </div>

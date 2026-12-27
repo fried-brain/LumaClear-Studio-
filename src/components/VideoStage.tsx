@@ -9,6 +9,8 @@ import {
   Pause,
   Play,
   RefreshCw,
+  Search,
+  ShieldCheck,
   Sliders,
   Volume2,
   VolumeX,
@@ -40,6 +42,11 @@ export interface ActiveStageItem {
   revealNonce: number;
   outputBlob: Blob | null;
   manualTapCount?: number;
+  manualRegionCount?: number;
+  footprintCount?: number;
+  footprintAiCount?: number;
+  footprintSummary?: string;
+  stripBusy?: boolean;
 }
 
 interface VideoStageProps {
@@ -51,6 +58,8 @@ interface VideoStageProps {
   onReplayReveal: () => void;
   onManualTap: (hint: TapHint) => void;
   onReExportPreset: () => void;
+  onInspectFootprints?: () => void;
+  onStripMetadataOnly?: () => void;
 }
 
 type CompareMode = 'split' | 'hold';
@@ -90,6 +99,8 @@ export const VideoStage: React.FC<VideoStageProps> = ({
   onReplayReveal,
   onManualTap,
   onReExportPreset,
+  onInspectFootprints,
+  onStripMetadataOnly,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -429,6 +440,46 @@ export const VideoStage: React.FC<VideoStageProps> = ({
     };
   }, [item.afterUrl]);
 
+  // Video stage keyboard shortcuts: Space (play/pause), Left/Right (frame step), Esc (cancel tap mode)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const isSlider =
+        target?.getAttribute('role') === 'slider' ||
+        (tag === 'input' && (target as HTMLInputElement).type === 'range');
+      const isEditable =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        tag === 'button' ||
+        Boolean(target?.isContentEditable);
+
+      if (e.key === 'Escape' && manualTapArmed) {
+        e.preventDefault();
+        setManualTapArmed(false);
+        return;
+      }
+
+      if (!item.done || animating || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === ' ' && !isEditable && !isSlider) {
+        e.preventDefault();
+        togglePlayback();
+      } else if (e.key === 'ArrowLeft' && !isEditable && !isSlider) {
+        e.preventDefault();
+        stepFrame(-1);
+      } else if (e.key === 'ArrowRight' && !isEditable && !isSlider) {
+        e.preventDefault();
+        stepFrame(1);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.done, animating, manualTapArmed, isPlaying, currentTime, duration, fps]);
+
   const spotFromEvent = (e: React.PointerEvent) => {
     const st = stageRef.current!;
     const rc = st.getBoundingClientRect();
@@ -606,7 +657,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
                       setSplitPct((p) => Math.min(98, p + 4));
                     }
                   }}
-                  className="pointer-events-auto absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-[#F2C94C] text-[#0B0E14] shadow-lg ring-2 ring-[#0B0E14]/60 focus:outline-none focus:ring-4 focus:ring-white/80"
+                  className="pointer-events-auto absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-12 w-12 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-[var(--accent-amber-fill)] text-[var(--accent-amber-ink)] shadow-lg ring-2 ring-[#0B0E14]/60 focus:outline-none focus:ring-4 focus:ring-white/80"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 -mr-0.5" />
                   <ChevronRight className="h-3.5 w-3.5 -ml-0.5" />
@@ -615,7 +666,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
               <div className="pointer-events-none absolute top-3 left-3 rounded bg-black/75 px-2 py-0.5 text-[11px] font-medium text-white">
                 Before
               </div>
-              <div className="pointer-events-none absolute top-3 right-3 rounded bg-[#F2C94C] px-2 py-0.5 text-[11px] font-semibold text-[#0B0E14]">
+              <div className="pointer-events-none absolute top-3 right-3 rounded bg-[var(--accent-amber-fill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-amber-ink)]">
                 Cleaned
               </div>
             </>
@@ -623,9 +674,9 @@ export const VideoStage: React.FC<VideoStageProps> = ({
 
           {tagLabel && !splitActive && (
             <div
-              className={`pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-md text-xs font-semibold tracking-wide whitespace-nowrap ${
+              className={`pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 max-w-[calc(100%-1.5rem)] text-center px-3 py-1 rounded-md text-xs font-semibold tracking-wide ${
                 tagLabel.good
-                  ? 'bg-[#F2C94C] text-[#0B0E14]'
+                  ? 'bg-[var(--accent-amber-fill)] text-[var(--accent-amber-ink)]'
                   : 'bg-black/75 text-white'
               }`}
             >
@@ -634,9 +685,9 @@ export const VideoStage: React.FC<VideoStageProps> = ({
           )}
 
           {pickActive && !item.busy && (
-            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-md bg-black/80 px-3 py-1.5 text-xs text-white whitespace-nowrap">
-              <Crosshair className="h-3.5 w-3.5 text-[#F2C94C]" />
-              <span>Click the center of any visible star on this frame</span>
+            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[calc(100%-1.5rem)] flex items-center justify-center gap-1.5 rounded-md bg-black/80 px-3 py-1.5 text-xs text-white text-center leading-tight">
+              <Crosshair className="h-3.5 w-3.5 text-[#F2C94C] shrink-0" />
+              <span>Tap the center of any visible star on this frame</span>
             </div>
           )}
         </div>
@@ -650,7 +701,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
               type="button"
               onClick={togglePlayback}
               aria-label={isPlaying ? 'Pause video' : 'Play video'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-amber)] hover:text-[var(--accent-amber)] transition shrink-0"
+              className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-amber)] hover:text-[var(--accent-amber)] transition shrink-0"
             >
               {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
             </button>
@@ -661,7 +712,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
                 onClick={() => stepFrame(-1)}
                 aria-label="Previous frame"
                 title="Previous frame"
-                className="flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition"
+                className="flex h-12 w-11 sm:h-8 sm:w-8 items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -670,7 +721,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
                 onClick={() => stepFrame(1)}
                 aria-label="Next frame"
                 title="Next frame"
-                className="flex h-8 w-8 items-center justify-center border-l border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition"
+                className="flex h-12 w-11 sm:h-8 sm:w-8 items-center justify-center border-l border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -687,7 +738,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
                 syncSeek(Number(e.target.value));
               }}
               aria-label="Video timeline scrubber"
-              className="flex-1 min-w-[80px] accent-[#F2C94C] cursor-pointer"
+              className="flex-1 min-w-[60px] accent-[#F2C94C] cursor-pointer"
             />
 
             <div className="font-mono text-[11px] sm:text-xs text-[var(--text-secondary)] tabular-nums whitespace-nowrap shrink-0">
@@ -699,10 +750,10 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
             {/* Compare Mode Toggle */}
             <div
-              className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5"
+              className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1 sm:p-0.5 gap-1 sm:gap-0"
               role="group"
               aria-label="Comparison view mode"
             >
@@ -713,14 +764,14 @@ export const VideoStage: React.FC<VideoStageProps> = ({
                   setManualTapArmed(false);
                 }}
                 aria-pressed={compareMode === 'split' && !manualTapArmed}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition whitespace-nowrap ${
+                className={`inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-md px-2.5 py-2 sm:py-1 text-xs font-medium transition leading-tight text-center ${
                   compareMode === 'split' && !manualTapArmed
                     ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Columns2 className="h-3.5 w-3.5" />
-                Split Slider
+                <Columns2 className="h-3.5 w-3.5 shrink-0" />
+                <span>Split Slider</span>
               </button>
               <button
                 type="button"
@@ -729,14 +780,14 @@ export const VideoStage: React.FC<VideoStageProps> = ({
                   setManualTapArmed(false);
                 }}
                 aria-pressed={compareMode === 'hold' && !manualTapArmed}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition whitespace-nowrap ${
+                className={`inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-md px-2.5 py-2 sm:py-1 text-xs font-medium transition leading-tight text-center ${
                   compareMode === 'hold' && !manualTapArmed
                     ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Hand className="h-3.5 w-3.5" />
-                Hold Compare
+                <Hand className="h-3.5 w-3.5 shrink-0" />
+                <span>Hold Compare</span>
               </button>
             </div>
 
@@ -746,14 +797,14 @@ export const VideoStage: React.FC<VideoStageProps> = ({
                 pauseBoth();
                 setManualTapArmed((v) => !v);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition whitespace-nowrap ${
+              className={`w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 sm:py-1 text-xs font-medium transition ${
                 manualTapArmed
                   ? 'border-[#F59E0B] bg-[#F59E0B]/15 text-[#F59E0B]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)]'
               }`}
             >
-              <Crosshair className="h-3.5 w-3.5" />
-              {manualTapArmed ? 'Cancel Tap Star' : 'Tap Missed Star'}
+              <Crosshair className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span>{manualTapArmed ? 'Cancel Tap Star' : 'Tap Missed Star'}</span>
             </button>
           </div>
         </div>
@@ -814,38 +865,68 @@ export const VideoStage: React.FC<VideoStageProps> = ({
         )}
 
         {!item.busy && (
-          <p
-            className={`text-sm ${
-              item.statusTone === 'ok'
-                ? 'text-[var(--status-ok)]'
-                : item.statusTone === 'warn'
-                ? 'text-[var(--status-warn)]'
-                : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            {item.statusText}
-          </p>
+          <div className="space-y-1">
+            <p
+              className={`text-sm ${
+                item.statusTone === 'ok'
+                  ? 'text-[var(--status-ok)]'
+                  : item.statusTone === 'warn'
+                  ? 'text-[var(--status-warn)]'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              {item.statusText}
+            </p>
+            {item.footprintSummary && (
+              <p className="text-xs font-mono text-[var(--text-muted)]">
+                {item.footprintSummary} · SynthID untouched
+              </p>
+            )}
+          </div>
         )}
 
-        {/* Action Controls */}
-        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+        {/* Action Controls (full-width stacked 48px Material buttons on Android phones) */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 pt-1">
           <button
             type="button"
             disabled={!item.done || item.busy || !item.outputBlob}
             onClick={onSaveMp4}
-            className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition disabled:opacity-40 disabled:cursor-not-allowed leading-tight text-center sm:whitespace-nowrap shrink-0"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4 shrink-0" />
             <span>Save MP4</span>
           </button>
+
+          {onStripMetadataOnly && (
+            <button
+              type="button"
+              disabled={item.busy || item.stripBusy}
+              onClick={onStripMetadataOnly}
+              className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition disabled:opacity-40 leading-tight text-center sm:whitespace-nowrap shrink-0"
+            >
+              <ShieldCheck className="h-4 w-4 text-[var(--accent-amber)] shrink-0" />
+              <span>{item.stripBusy ? 'Stripping…' : 'Strip Metadata Only'}</span>
+            </button>
+          )}
+
+          {onInspectFootprints && (
+            <button
+              type="button"
+              onClick={onInspectFootprints}
+              className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition leading-tight text-center sm:whitespace-nowrap shrink-0"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span>Inspect Footprints</span>
+            </button>
+          )}
 
           <button
             type="button"
             disabled={!item.done || item.busy}
             onClick={onReplayReveal}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition disabled:opacity-40 disabled:cursor-not-allowed leading-tight text-center sm:whitespace-nowrap shrink-0"
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-4 w-4 shrink-0" />
             <span>Play Reveal</span>
           </button>
 
@@ -853,9 +934,9 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             type="button"
             disabled={!item.done || item.busy}
             onClick={onReExportPreset}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition disabled:opacity-40 disabled:cursor-not-allowed leading-tight text-center sm:whitespace-nowrap shrink-0"
           >
-            <Sliders className="h-4 w-4" />
+            <Sliders className="h-4 w-4 shrink-0" />
             <span>Re-export Preset</span>
           </button>
 
@@ -863,16 +944,16 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             <button
               type="button"
               onClick={onToggleMute}
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition whitespace-nowrap shrink-0"
+              className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition leading-tight text-center sm:whitespace-nowrap shrink-0"
             >
               {isMuted ? (
                 <>
-                  <VolumeX className="h-4 w-4" />
+                  <VolumeX className="h-4 w-4 shrink-0" />
                   <span>Sound On</span>
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-4 w-4" />
+                  <Volume2 className="h-4 w-4 shrink-0" />
                   <span>Sound Off</span>
                 </>
               )}

@@ -1,4 +1,4 @@
-import { ImageExportFormat, ImageTapEntry, StarViewSpot } from '../types/studio';
+import { ImageExportFormat, ImageRegionRect, ImageTapEntry, StarViewSpot } from '../types/studio';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -42,6 +42,7 @@ export interface ImageRenderResult {
   appliedMarks: DetectedImageMark[];
   autoCount: number;
   manualCount: number;
+  regionCount: number;
   views: StarViewSpot[];
   view: StarViewSpot;
 }
@@ -414,6 +415,116 @@ function applyStarFillRgba(
   }
 }
 
+// Smooth harmonic diffusion fill inside a user-drawn rectangular region for corner logos/badges
+function applyRegionFillRgba(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  region: ImageRegionRect
+) {
+  const pad = 2;
+  const rx0 = Math.max(0, Math.floor(region.x));
+  const ry0 = Math.max(0, Math.floor(region.y));
+  const rx1 = Math.min(width - 1, Math.ceil(region.x + region.width));
+  const ry1 = Math.min(height - 1, Math.ceil(region.y + region.height));
+  if (rx1 - rx0 < 2 || ry1 - ry0 < 2) return;
+
+  const bx0 = Math.max(0, rx0 - pad);
+  const by0 = Math.max(0, ry0 - pad);
+  const bx1 = Math.min(width - 1, rx1 + pad);
+  const by1 = Math.min(height - 1, ry1 + pad);
+  const bw = bx1 - bx0 + 1;
+  const bh = by1 - by0 + 1;
+  const size = bw * bh;
+
+  const R = new Float32Array(size);
+  const G = new Float32Array(size);
+  const B = new Float32Array(size);
+  const mask = new Uint8Array(size);
+
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  let bCount = 0;
+
+  for (let y = 0; y < bh; y++) {
+    const gy = by0 + y;
+    for (let x = 0; x < bw; x++) {
+      const gx = bx0 + x;
+      const q = y * bw + x;
+      const idx = (gy * width + gx) * 4;
+      R[q] = data[idx];
+      G[q] = data[idx + 1];
+      B[q] = data[idx + 2];
+      const inside = gx >= rx0 && gx <= rx1 && gy >= ry0 && gy <= ry1;
+      // Keep outermost 1px boundary of buffer clamped as Dirichlet edge
+      if (inside && y > 0 && y < bh - 1 && x > 0 && x < bw - 1) {
+        mask[q] = 1;
+      } else if (!inside) {
+        sumR += R[q];
+        sumG += G[q];
+        sumB += B[q];
+        bCount++;
+      }
+    }
+  }
+
+  const unknown: number[] = [];
+  const avgR = bCount ? sumR / bCount : 128;
+  const avgG = bCount ? sumG / bCount : 128;
+  const avgB = bCount ? sumB / bCount : 128;
+
+  for (let q = 0; q < size; q++) {
+    if (mask[q]) {
+      unknown.push(q);
+      // Warm-start with bilinear-like distance blend of top/bottom/left/right edge pixels
+      const y = Math.floor(q / bw);
+      const x = q - y * bw;
+      const topQ = x;
+      const botQ = (bh - 1) * bw + x;
+      const leftQ = y * bw;
+      const rightQ = y * bw + (bw - 1);
+      const tx = bw > 1 ? x / (bw - 1) : 0.5;
+      const ty = bh > 1 ? y / (bh - 1) : 0.5;
+      const wL = 1 - tx;
+      const wR = tx;
+      const wT = 1 - ty;
+      const wB = ty;
+      const wt = wL + wR + wT + wB || 1;
+      R[q] = (R[leftQ] * wL + R[rightQ] * wR + R[topQ] * wT + R[botQ] * wB) / wt || avgR;
+      G[q] = (G[leftQ] * wL + G[rightQ] * wR + G[topQ] * wT + G[botQ] * wB) / wt || avgG;
+      B[q] = (B[leftQ] * wL + B[rightQ] * wR + B[topQ] * wT + B[botQ] * wB) / wt || avgB;
+    }
+  }
+
+  // Adaptive iterations proportional to box size, capped for instant responsiveness
+  const maxDim = Math.max(rx1 - rx0, ry1 - ry0);
+  const iters = Math.min(260, Math.max(80, Math.round(maxDim * 1.4)));
+  for (let iter = 0; iter < iters; iter++) {
+    for (let i = 0; i < unknown.length; i++) {
+      const q = unknown[i];
+      R[q] = (R[q - 1] + R[q + 1] + R[q - bw] + R[q + bw]) * 0.25;
+      G[q] = (G[q - 1] + G[q + 1] + G[q - bw] + G[q + bw]) * 0.25;
+      B[q] = (B[q - 1] + B[q + 1] + B[q - bw] + B[q + bw]) * 0.25;
+    }
+  }
+
+  // Write back with a subtle 2px soft feather around edges so seams disappear
+  for (let i = 0; i < unknown.length; i++) {
+    const q = unknown[i];
+    const y = Math.floor(q / bw);
+    const x = q - y * bw;
+    const gx = bx0 + x;
+    const gy = by0 + y;
+    const edgeDist = Math.min(gx - rx0, rx1 - gx, gy - ry0, ry1 - gy);
+    const blend = edgeDist <= 0 ? 0.55 : edgeDist === 1 ? 0.85 : 1;
+    const idx = (gy * width + gx) * 4;
+    data[idx] = Math.round(data[idx] * (1 - blend) + R[q] * blend);
+    data[idx + 1] = Math.round(data[idx + 1] * (1 - blend) + G[q] * blend);
+    data[idx + 2] = Math.round(data[idx + 2] * (1 - blend) + B[q] * blend);
+  }
+}
+
 function resolveTapMark(
   eng: StarEngine,
   currentData: ImageData,
@@ -553,7 +664,8 @@ export async function openImageSession(file: File): Promise<ImageSession> {
 
 export function renderCleanImage(
   session: ImageSession,
-  taps: ImageTapEntry[]
+  taps: ImageTapEntry[],
+  regions: ImageRegionRect[] = []
 ): ImageRenderResult {
   const eng = getEngine();
   const { width, height } = session;
@@ -579,6 +691,11 @@ export function renderCleanImage(
     appliedMarks.push(resolved);
   }
 
+  // 3. Apply manual rectangular corner-logo eraser regions (non-destructive stack)
+  for (const region of regions) {
+    applyRegionFillRgba(workingData, width, height, region);
+  }
+
   const outCanvas = document.createElement('canvas');
   outCanvas.width = width;
   outCanvas.height = height;
@@ -587,11 +704,18 @@ export function renderCleanImage(
     ctx.putImageData(new ImageData(workingData, width, height), 0, 0);
   }
 
-  let views: StarViewSpot[] = appliedMarks.map((m) => ({
-    x: m.cx,
-    y: m.cy,
-    size: 48 * m.k,
-  }));
+  let views: StarViewSpot[] = [
+    ...appliedMarks.map((m) => ({
+      x: m.cx,
+      y: m.cy,
+      size: 48 * m.k,
+    })),
+    ...regions.map((r) => ({
+      x: r.x + r.width / 2,
+      y: r.y + r.height / 2,
+      size: Math.max(r.width, r.height) * 1.15,
+    })),
+  ];
   if (!views.length) {
     views = [{ x: width / 2, y: height / 2, size: Math.min(width, height) * 0.25 }];
   }
@@ -607,6 +731,7 @@ export function renderCleanImage(
     appliedMarks,
     autoCount: session.autoMarks.length,
     manualCount: taps.length,
+    regionCount: regions.length,
     views,
     view: {
       x: (x1 + x2) / 2,

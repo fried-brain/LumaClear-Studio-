@@ -243,9 +243,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {jobs.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
           <div
-            className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+            className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
             role="tablist"
             aria-label="Media type filter"
           >
@@ -262,7 +262,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 role="tab"
                 aria-selected={mediaFilter === opt.id}
                 onClick={() => setMediaFilter(opt.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap shrink-0 ${
+                className={`min-h-[48px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap shrink-0 flex items-center justify-center ${
                   mediaFilter === opt.id
                     ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -274,7 +274,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div
-            className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+            className="grid grid-cols-4 sm:inline-flex w-full sm:w-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
             role="tablist"
             aria-label="Date range"
           >
@@ -292,7 +292,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 role="tab"
                 aria-selected={range === opt.id}
                 onClick={() => setRange(opt.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap shrink-0 ${
+                className={`min-h-[48px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap shrink-0 flex items-center justify-center ${
                   range === opt.id
                     ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -304,7 +304,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div
-            className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+            className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
             role="tablist"
             aria-label="Star type filter"
           >
@@ -321,7 +321,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 role="tab"
                 aria-selected={starFilter === opt.id}
                 onClick={() => setStarFilter(opt.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap shrink-0 ${
+                className={`min-h-[48px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap shrink-0 flex items-center justify-center ${
                   starFilter === opt.id
                     ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -336,7 +336,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {jobs.length === 0 ? (
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-16 text-center">
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 sm:px-6 py-12 sm:py-16 text-center">
           <div className="mx-auto max-w-md space-y-3">
             <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               No processing analytics yet
@@ -344,18 +344,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <p className="text-sm text-[var(--text-secondary)]">
               Clean your first video in the Studio to start tracking star removals, MP4 output sizes, codecs, and render times locally in your browser.
             </p>
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={onOpenStudio}
-                className="rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2.5 text-sm font-semibold text-[#0B0E14] hover:brightness-105 transition"
+                className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition"
               >
                 Open Studio
               </button>
               <button
                 type="button"
                 onClick={onLoadSamples}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition"
+                className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition"
               >
                 <RotateCcw className="h-4 w-4" />
                 Load Sample Data
@@ -411,8 +411,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Charts Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
         {/* Timeline Area Chart */}
-        <div className="xl:col-span-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-          <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="xl:col-span-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 mb-4">
             <div>
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                 Removal Activity Over Time
@@ -421,7 +421,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Stars removed and videos completed per day
               </p>
             </div>
-            <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)]">
+            <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)] shrink-0">
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className="h-2 w-2 rounded-full"
@@ -502,7 +502,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Star Type Donut */}
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col">
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 flex flex-col">
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
             Watermark Breakdown
           </h2>
@@ -577,7 +577,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* Preset Distribution Chart */}
-      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -641,7 +641,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {sortedJobs.length} {sortedJobs.length === 1 ? 'record' : 'records'} shown
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
             <div className="relative flex-1 sm:flex-initial sm:w-60">
               <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -650,14 +650,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search file, operator, codec"
                 aria-label="Search processing history"
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-amber)]"
+                className="w-full min-h-[48px] sm:min-h-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-amber)]"
               />
             </div>
             {jobs.length === 0 ? (
               <button
                 type="button"
                 onClick={onLoadSamples}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Load Samples
@@ -666,7 +666,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={onClearHistory}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-err)] hover:border-[var(--status-err)] transition whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-err)] hover:border-[var(--status-err)] transition whitespace-nowrap shrink-0"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Clear History
@@ -675,179 +675,258 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          {sortedJobs.length > 0 ? (
-            <table className="w-full text-left border-collapse min-w-[820px]">
-              <thead>
-                <tr className="border-b border-[var(--border-hairline)] text-xs font-medium text-[var(--text-muted)]">
-                  <th className="py-3 pl-5 pr-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('fileName')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
-                    >
-                      Media &amp; Format {renderSortIcon('fileName')}
-                    </button>
-                  </th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('totalStarsRemoved')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
-                    >
-                      Stars {renderSortIcon('totalStarsRemoved')}
-                    </button>
-                  </th>
-                  <th className="py-3 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('frameCount')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
-                    >
-                      Frames {renderSortIcon('frameCount')}
-                    </button>
-                  </th>
-                  <th className="py-3 px-3">Audio</th>
-                  <th className="py-3 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('outputBytes')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
-                    >
-                      Output {renderSortIcon('outputBytes')}
-                    </button>
-                  </th>
-                  <th className="py-3 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('processingMs')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
-                    >
-                      Time {renderSortIcon('processingMs')}
-                    </button>
-                  </th>
-                  <th className="py-3 px-3">Operator</th>
-                  <th className="py-3 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('createdAt')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
-                    >
-                      Date {renderSortIcon('createdAt')}
-                    </button>
-                  </th>
-                  <th className="py-3 pl-2 pr-5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)] text-sm">
-                {sortedJobs.map((job) => (
-                  <tr
-                    key={job.id}
-                    className="hover:bg-[var(--bg-elevated)]/60 transition-colors"
-                  >
-                    <td className="py-3 pl-5 pr-3">
-                      <div className="font-medium text-[var(--text-primary)] truncate max-w-[230px]">
+        {sortedJobs.length > 0 ? (
+          <>
+            {/* Mobile Card List (phones) */}
+            <div className="md:hidden divide-y divide-[var(--border-hairline)]">
+              {sortedJobs.map((job) => (
+                <div key={job.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-[var(--text-primary)] truncate">
                         {job.fileName}
                       </div>
                       <div className="text-xs font-mono text-[var(--text-muted)] tabular-nums mt-0.5">
-                        {job.mediaType === 'image' ? (
-                          <>
-                            Image · {job.width}×{job.height} ·{' '}
-                            {(job.codec || 'png').toUpperCase()}
-                          </>
-                        ) : (
-                          <>
-                            Video · {job.width}×{job.height} · {Math.round(job.fps)}fps ·{' '}
-                            {formatDuration(job.durationSec)} ·{' '}
-                            {EXPORT_PRESETS[job.presetId]?.label.replace(' MP4', '') || job.presetId}
-                          </>
-                        )}
+                        {job.mediaType === 'image'
+                          ? `Image · ${job.width}×${job.height} · ${(job.codec || 'png').toUpperCase()}`
+                          : `Video · ${job.width}×${job.height} · ${formatDuration(job.durationSec)}`}
                       </div>
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteJob(job.id)}
+                      aria-label={`Delete ${job.fileName}`}
+                      className="inline-flex h-12 w-12 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--status-err)] hover:bg-[var(--bg-elevated)] transition shrink-0"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
+                    <div>
+                      <div className="font-sans text-[11px] text-[var(--text-muted)]">Stars</div>
+                      <div className="text-[var(--text-primary)] font-semibold">
+                        {job.totalStarsRemoved}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="font-sans text-[11px] text-[var(--text-muted)]">Output</div>
+                      <div className="text-[var(--text-secondary)]">
+                        {formatBytes(job.outputBytes)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="font-sans text-[11px] text-[var(--text-muted)]">Time</div>
+                      <div className="text-[var(--text-secondary)]">
+                        {(job.processingMs / 1000).toFixed(1)}s
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-0.5">
+                    <span className="inline-flex items-center gap-1.5">
                       {job.status === 'done' ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-ok)]">
+                        <span className="inline-flex items-center gap-1 text-[var(--status-ok)] font-medium">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Done
                         </span>
                       ) : job.status === 'error' ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-err)]">
+                        <span className="inline-flex items-center gap-1 text-[var(--status-err)] font-medium">
                           <AlertCircle className="h-3.5 w-3.5" />
                           Error
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-warn)]">
+                        <span className="inline-flex items-center gap-1 text-[var(--status-warn)] font-medium">
                           <Clock className="h-3.5 w-3.5" />
                           {job.status}
                         </span>
                       )}
-                    </td>
-                    <td className="py-3 px-3 font-mono tabular-nums whitespace-nowrap">
-                      <span className="text-[var(--text-primary)] font-semibold">
-                        {job.totalStarsRemoved}
-                      </span>
-                      <span className="text-xs text-[var(--text-muted)] ml-1.5">
-                        {job.stampsRemoved}s/{job.drawnStarsRemoved}d
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
-                      {job.frameCount.toLocaleString()}
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      {job.audioStatus === 'kept' ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-[var(--status-ok)]">
-                          <Volume2 className="h-3.5 w-3.5" />
-                          Kept
-                        </span>
-                      ) : job.audioStatus === 'lost' ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-[var(--status-warn)]">
-                          <VolumeX className="h-3.5 w-3.5" />
-                          Dropped
-                        </span>
-                      ) : job.audioStatus === 'muted' ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                          <VolumeX className="h-3.5 w-3.5" />
-                          Muted
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[var(--text-muted)]">None</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="font-mono text-xs text-[var(--text-primary)] tabular-nums">
-                        {formatBytes(job.outputBytes)}
-                      </div>
-                      <div className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums uppercase">
-                        {job.mediaType === 'image'
-                          ? job.codec
-                          : `${job.codec} · ${formatBitrate(job.bitrateBps)}`}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
-                      {(job.processingMs / 1000).toFixed(1)}s
-                    </td>
-                    <td className="py-3 px-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">
-                      {job.operator}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                      <span className="text-[var(--text-muted)]">·</span>
+                      <span className="text-[var(--text-secondary)]">{job.operator}</span>
+                    </span>
+                    <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
                       {formatRelativeDate(job.createdAt)}
-                    </td>
-                    <td className="py-3 pl-2 pr-5 text-right">
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Tablet & Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[820px]">
+                <thead>
+                  <tr className="border-b border-[var(--border-hairline)] text-xs font-medium text-[var(--text-muted)]">
+                    <th className="py-3 pl-5 pr-3">
                       <button
                         type="button"
-                        onClick={() => onDeleteJob(job.id)}
-                        aria-label={`Delete ${job.fileName}`}
-                        className="inline-flex items-center justify-center rounded-md p-1.5 text-[var(--text-muted)] hover:text-[var(--status-err)] hover:bg-[var(--bg-canvas)] transition"
+                        onClick={() => toggleSort('fileName')}
+                        className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        Media &amp; Format {renderSortIcon('fileName')}
                       </button>
-                    </td>
+                    </th>
+                    <th className="py-3 px-3">Status</th>
+                    <th className="py-3 px-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('totalStarsRemoved')}
+                        className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
+                      >
+                        Stars {renderSortIcon('totalStarsRemoved')}
+                      </button>
+                    </th>
+                    <th className="py-3 px-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('frameCount')}
+                        className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
+                      >
+                        Frames {renderSortIcon('frameCount')}
+                      </button>
+                    </th>
+                    <th className="py-3 px-3">Audio</th>
+                    <th className="py-3 px-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('outputBytes')}
+                        className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
+                      >
+                        Output {renderSortIcon('outputBytes')}
+                      </button>
+                    </th>
+                    <th className="py-3 px-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('processingMs')}
+                        className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
+                      >
+                        Time {renderSortIcon('processingMs')}
+                      </button>
+                    </th>
+                    <th className="py-3 px-3">Operator</th>
+                    <th className="py-3 px-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('createdAt')}
+                        className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
+                      >
+                        Date {renderSortIcon('createdAt')}
+                      </button>
+                    </th>
+                    <th className="py-3 pl-2 pr-5 text-right">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
+                </thead>
+                <tbody className="divide-y divide-[var(--border-hairline)] text-sm">
+                  {sortedJobs.map((job) => (
+                    <tr
+                      key={job.id}
+                      className="hover:bg-[var(--bg-elevated)]/60 transition-colors"
+                    >
+                      <td className="py-3 pl-5 pr-3">
+                        <div className="font-medium text-[var(--text-primary)] truncate max-w-[230px]">
+                          {job.fileName}
+                        </div>
+                        <div className="text-xs font-mono text-[var(--text-muted)] tabular-nums mt-0.5">
+                          {job.mediaType === 'image' ? (
+                            <>
+                              Image · {job.width}×{job.height} ·{' '}
+                              {(job.codec || 'png').toUpperCase()}
+                            </>
+                          ) : (
+                            <>
+                              Video · {job.width}×{job.height} · {Math.round(job.fps)}fps ·{' '}
+                              {formatDuration(job.durationSec)} ·{' '}
+                              {EXPORT_PRESETS[job.presetId]?.label.replace(' MP4', '') || job.presetId}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        {job.status === 'done' ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-ok)]">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Done
+                          </span>
+                        ) : job.status === 'error' ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-err)]">
+                            <AlertCircle className="h-3.5 w-3.5" />
+                            Error
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-warn)]">
+                            <Clock className="h-3.5 w-3.5" />
+                            {job.status}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 font-mono tabular-nums whitespace-nowrap">
+                        <span className="text-[var(--text-primary)] font-semibold">
+                          {job.totalStarsRemoved}
+                        </span>
+                        <span className="text-xs text-[var(--text-muted)] ml-1.5">
+                          {job.stampsRemoved}s/{job.drawnStarsRemoved}d
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-mono text-xs text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
+                        {job.frameCount.toLocaleString()}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        {job.audioStatus === 'kept' ? (
+                          <span className="inline-flex items-center gap-1 text-xs text-[var(--status-ok)]">
+                            <Volume2 className="h-3.5 w-3.5" />
+                            Kept
+                          </span>
+                        ) : job.audioStatus === 'lost' ? (
+                          <span className="inline-flex items-center gap-1 text-xs text-[var(--status-warn)]">
+                            <VolumeX className="h-3.5 w-3.5" />
+                            Dropped
+                          </span>
+                        ) : job.audioStatus === 'muted' ? (
+                          <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                            <VolumeX className="h-3.5 w-3.5" />
+                            Muted
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[var(--text-muted)]">None</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="font-mono text-xs text-[var(--text-primary)] tabular-nums">
+                          {formatBytes(job.outputBytes)}
+                        </div>
+                        <div className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums uppercase">
+                          {job.mediaType === 'image'
+                            ? job.codec
+                            : `${job.codec} · ${formatBitrate(job.bitrateBps)}`}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 font-mono text-xs text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
+                        {(job.processingMs / 1000).toFixed(1)}s
+                      </td>
+                      <td className="py-3 px-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">
+                        {job.operator}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                        {formatRelativeDate(job.createdAt)}
+                      </td>
+                      <td className="py-3 pl-2 pr-5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onDeleteJob(job.id)}
+                          aria-label={`Delete ${job.fileName}`}
+                          className="inline-flex items-center justify-center rounded-md p-1.5 text-[var(--text-muted)] hover:text-[var(--status-err)] hover:bg-[var(--bg-canvas)] transition"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
             <div className="py-12 px-6 text-center">
               <p className="text-sm font-medium text-[var(--text-primary)]">
                 No jobs match your current filters
@@ -855,11 +934,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <p className="mt-1 text-xs text-[var(--text-muted)]">
                 Adjust the date range, star filter, or search term — or process a new clip in the Studio.
               </p>
-              <div className="mt-4 flex items-center justify-center gap-2">
+              <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={onOpenStudio}
-                  className="rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2 text-xs font-semibold text-[#0B0E14] hover:brightness-105 transition"
+                  className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2 text-xs font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition"
                 >
                   Open Studio
                 </button>
@@ -867,7 +946,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={onLoadSamples}
-                    className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition"
+                    className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition"
                   >
                     Load Sample History
                   </button>
@@ -875,7 +954,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
           )}
-        </div>
       </div>
         </>
       )}

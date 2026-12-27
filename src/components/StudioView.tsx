@@ -3,10 +3,13 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   Film,
   Image as ImageIcon,
   RotateCcw,
+  ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -51,6 +54,14 @@ interface StudioViewProps {
   onImageTap: (id: string, pt: { cx: number; cy: number }) => void;
   onUndoImageTap: (id: string) => void;
   onClearImageTaps: (id: string) => void;
+  onAddImageRegion: (
+    id: string,
+    rect: { x: number; y: number; width: number; height: number }
+  ) => void;
+  onUndoImageRegion: (id: string) => void;
+  onClearImageRegions: (id: string) => void;
+  onInspectFootprints: (file: File) => void;
+  onStripMetadataOnly: (id: string) => void;
   onReExportPreset: (id: string) => void;
   onLoadSamples: () => void;
 }
@@ -83,6 +94,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onImageTap,
   onUndoImageTap,
   onClearImageTaps,
+  onAddImageRegion,
+  onUndoImageRegion,
+  onClearImageRegions,
+  onInspectFootprints,
+  onStripMetadataOnly,
   onReExportPreset,
   onLoadSamples,
 }) => {
@@ -90,6 +106,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [dragging, setDragging] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [presetTab, setPresetTab] = useState<'video' | 'image'>('video');
+  const [stickyExpanded, setStickyExpanded] = useState(false);
 
   const canWorkVideo = isWebCodecsSupported();
   const inApp = isInAppBrowser();
@@ -220,7 +237,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       <div className="space-y-3">
         {!selectedItem && (
           <div
-            className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+            className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 sm:p-0.5 gap-1 sm:gap-0"
             role="tablist"
             aria-label="Export settings type"
           >
@@ -229,28 +246,28 @@ export const StudioView: React.FC<StudioViewProps> = ({
               role="tab"
               aria-selected={presetTab === 'video'}
               onClick={() => setPresetTab('video')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition whitespace-nowrap ${
+              className={`inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition leading-tight text-center ${
                 presetTab === 'video'
                   ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Film className="h-3.5 w-3.5" />
-              Video MP4 Presets
+              <Film className="h-3.5 w-3.5 shrink-0" />
+              <span>Video MP4 Presets</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={presetTab === 'image'}
               onClick={() => setPresetTab('image')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition whitespace-nowrap ${
+              className={`inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition leading-tight text-center ${
                 presetTab === 'image'
                   ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <ImageIcon className="h-3.5 w-3.5" />
-              Image Formats
+              <ImageIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>Image Formats</span>
             </button>
           </div>
         )}
@@ -293,7 +310,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 onImageTap={(pt) => onImageTap(selectedItem.job.id, pt)}
                 onUndoTap={() => onUndoImageTap(selectedItem.job.id)}
                 onClearTaps={() => onClearImageTaps(selectedItem.job.id)}
+                onAddRegion={(rect) => onAddImageRegion(selectedItem.job.id, rect)}
+                onUndoRegion={() => onUndoImageRegion(selectedItem.job.id)}
+                onClearRegions={() => onClearImageRegions(selectedItem.job.id)}
                 onReExportFormat={() => onReExportPreset(selectedItem.job.id)}
+                onInspectFootprints={() => onInspectFootprints(selectedItem.file)}
+                onStripMetadataOnly={() => onStripMetadataOnly(selectedItem.job.id)}
               />
             ) : (
               <VideoStage
@@ -305,6 +327,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 onReplayReveal={() => onReplayReveal(selectedItem.job.id)}
                 onManualTap={(hint) => onManualTap(selectedItem.job.id, hint)}
                 onReExportPreset={() => onReExportPreset(selectedItem.job.id)}
+                onInspectFootprints={() => onInspectFootprints(selectedItem.file)}
+                onStripMetadataOnly={() => onStripMetadataOnly(selectedItem.job.id)}
               />
             ))}
 
@@ -367,15 +391,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
 
               {(completedQueueCount > 0 || clearableCount > 0) && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                   {completedQueueCount > 0 && (
                     <button
                       type="button"
                       disabled={zipping}
                       onClick={onDownloadAllZip}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-amber-fill)] px-3 py-1.5 text-xs font-semibold text-[#0B0E14] hover:brightness-105 transition disabled:opacity-50 disabled:cursor-wait whitespace-nowrap"
+                      className="w-full sm:flex-1 inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-amber-fill)] px-3 py-2 text-xs font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition disabled:opacity-50 disabled:cursor-wait"
                     >
-                      <Archive className="h-3.5 w-3.5" />
+                      <Archive className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
                       <span>
                         {zipping
                           ? 'Packing ZIP…'
@@ -389,7 +413,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     <button
                       type="button"
                       onClick={onClearCompleted}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition whitespace-nowrap"
+                      className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 sm:py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition"
                     >
                       Clear Done
                     </button>
@@ -448,6 +472,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                               : isError
                               ? 'Failed'
                               : 'Queued'}
+                            {q.footprintCount !== undefined && q.footprintCount > 0
+                              ? ` · ${q.footprintCount} meta`
+                              : ''}
                           </div>
                           {q.busy && (
                             <div className="mt-2 h-1 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
@@ -465,14 +492,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         ) : null}
                       </div>
                     </button>
-                    <div className="mt-2.5 flex items-center justify-end gap-1.5">
+                    <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-1.5">
                       {isError && (
                         <button
                           type="button"
                           onClick={() => onRetryItem(q.job.id)}
-                          className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--accent-amber)] hover:bg-[var(--bg-canvas)] transition"
+                          className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg sm:rounded-md border sm:border-0 border-[var(--accent-amber)]/40 px-3 py-2 sm:py-1 text-xs font-medium text-[var(--accent-amber)] hover:bg-[var(--bg-canvas)] transition"
                         >
-                          <RotateCcw className="h-3.5 w-3.5" />
+                          <RotateCcw className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
                           <span>Retry</span>
                         </button>
                       )}
@@ -480,9 +507,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onSaveItem(q.job.id)}
-                          className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--accent-amber)] hover:bg-[var(--bg-canvas)] transition"
+                          className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg sm:rounded-md border sm:border-0 border-[var(--border-hairline)] bg-[var(--bg-canvas)] sm:bg-transparent px-3 py-2 sm:py-1 text-xs font-medium text-[var(--accent-amber)] hover:bg-[var(--bg-canvas)] transition"
                         >
-                          <Download className="h-3.5 w-3.5" />
+                          <Download className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
                           <span>{isImg ? `Save ${(q.job.codec || 'IMG').toUpperCase()}` : 'Save MP4'}</span>
                         </button>
                       )}
@@ -491,9 +518,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           type="button"
                           onClick={() => onRemoveItem(q.job.id)}
                           aria-label={`Remove ${q.job.fileName}`}
-                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--text-muted)] hover:text-[var(--status-err)] hover:bg-[var(--bg-canvas)] transition"
+                          className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg sm:rounded-md border sm:border-0 border-[var(--border-hairline)] px-3 py-2 sm:px-2 sm:py-1 text-xs text-[var(--text-muted)] hover:text-[var(--status-err)] hover:bg-[var(--bg-canvas)] transition"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+                          <span className="sm:hidden">Remove</span>
                         </button>
                       )}
                     </div>
@@ -522,17 +550,26 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </button>
           )}
         </p>
-        <p className="shrink-0">
-          Engine credit{' '}
-          <a
-            href="https://www.instagram.com/rohitkunte.ai/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[var(--text-secondary)] hover:text-[var(--accent-amber)] underline underline-offset-2"
-          >
-            @rohitkunte.ai
-          </a>
-          {' · '}
+        <p className="sm:shrink-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span>
+            Built by{' '}
+            <span className="text-[var(--text-secondary)] font-medium">
+              Aman Verma
+            </span>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            Engine credit{' '}
+            <a
+              href="https://www.instagram.com/rohitkunte.ai/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[var(--text-secondary)] hover:text-[var(--accent-amber)] underline underline-offset-2"
+            >
+              @rohitkunte.ai
+            </a>
+          </span>
+          <span aria-hidden="true">·</span>
           <a
             href="https://github.com/Vanilagy/mediabunny"
             target="_blank"
@@ -543,6 +580,91 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </a>
         </p>
       </div>
+
+      {/* Sticky Bottom Export Bar (compact on Android phones with expandable full-width actions) */}
+      {selectedItem && (
+        <div
+          className="no-print sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-3 z-20 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md shadow-xl px-3.5 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3"
+          role="region"
+          aria-label="Quick export bar"
+        >
+          <div className="min-w-0 flex items-center justify-between gap-2">
+            <div className="min-w-0 flex items-center gap-2.5 sm:gap-3">
+              {isSelectedImage ? (
+                <ImageIcon className="h-4.5 w-4.5 text-[var(--accent-amber)] shrink-0" />
+              ) : (
+                <Film className="h-4.5 w-4.5 text-[var(--text-muted)] shrink-0" />
+              )}
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-[var(--text-primary)] truncate">
+                  {selectedItem.job.fileName}
+                </div>
+                <div className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums truncate">
+                  {selectedItem.busy
+                    ? `Processing ${Math.round(selectedItem.progress * 100)}%…`
+                    : selectedItem.done
+                    ? `Ready · ${selectedItem.job.outputBytes ? formatBytes(selectedItem.job.outputBytes) : formatBytes(selectedItem.job.inputBytes)} · ${selectedItem.job.totalStarsRemoved} star${selectedItem.job.totalStarsRemoved === 1 ? '' : 's'} removed`
+                    : selectedItem.job.status === 'error'
+                    ? 'Export failed — retry in queue'
+                    : 'Queued locally'}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setStickyExpanded((v) => !v)}
+              aria-expanded={stickyExpanded}
+              aria-label={stickyExpanded ? 'Hide extra export options' : 'Show extra export options'}
+              className="sm:hidden inline-flex h-12 w-12 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] shrink-0"
+            >
+              {stickyExpanded ? <ChevronDown className="h-5 w-5" /> : <ChevronUp className="h-5 w-5" />}
+            </button>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
+            <button
+              type="button"
+              disabled={selectedItem.busy || selectedItem.stripBusy}
+              onClick={() => onStripMetadataOnly(selectedItem.job.id)}
+              className={`${
+                stickyExpanded ? 'inline-flex' : 'hidden sm:inline-flex'
+              } w-full sm:w-auto min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition disabled:opacity-40 whitespace-nowrap`}
+            >
+              <ShieldCheck className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[var(--accent-amber)] shrink-0" />
+              <span>{selectedItem.stripBusy ? 'Stripping…' : 'Strip Metadata Only'}</span>
+            </button>
+
+            {completedQueueCount > 1 && (
+              <button
+                type="button"
+                disabled={zipping}
+                onClick={onDownloadAllZip}
+                className={`${
+                  stickyExpanded ? 'inline-flex' : 'hidden sm:inline-flex'
+                } w-full sm:w-auto min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition disabled:opacity-40 whitespace-nowrap`}
+              >
+                <Archive className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[var(--accent-amber)] shrink-0" />
+                <span>{zipping ? 'Packing ZIP…' : `Download ZIP (${completedQueueCount})`}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={!selectedItem.done || selectedItem.busy || !selectedItem.outputBlob}
+              onClick={() => onSaveItem(selectedItem.job.id)}
+              className="w-full sm:w-auto inline-flex min-h-[48px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2 text-sm sm:text-xs font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              <Download className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span>
+                {isSelectedImage
+                  ? `Save ${(selectedItem.job.codec || 'IMG').toUpperCase()}`
+                  : 'Save MP4'}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

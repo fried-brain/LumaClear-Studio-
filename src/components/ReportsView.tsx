@@ -348,7 +348,7 @@ ${
         <button
           type="button"
           onClick={() => setCreating((c) => !c)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2.5 text-sm font-semibold text-[#0B0E14] hover:brightness-105 transition whitespace-nowrap shrink-0"
+          className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           New Schedule
@@ -371,7 +371,7 @@ ${
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Client Delivery QA Report"
               required
-              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
+              className="w-full min-h-[48px] sm:min-h-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
             />
           </div>
           <div className="w-full md:w-44">
@@ -381,7 +381,7 @@ ${
             <select
               value={newCadence}
               onChange={(e) => setNewCadence(e.target.value as ReportCadence)}
-              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
+              className="w-full min-h-[48px] sm:min-h-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
             >
               <option value="Daily">Daily</option>
               <option value="Weekly">Weekly</option>
@@ -396,7 +396,7 @@ ${
             <select
               value={newFormat}
               onChange={(e) => setNewFormat(e.target.value as ReportFormat)}
-              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
+              className="w-full min-h-[48px] sm:min-h-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
             >
               <option value="HTML">HTML</option>
               <option value="CSV">CSV</option>
@@ -404,17 +404,17 @@ ${
               <option value="PDF">PDF</option>
             </select>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <button
               type="submit"
-              className="rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2 text-xs font-semibold text-[#0B0E14] hover:brightness-105 transition whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center rounded-lg bg-[var(--accent-amber-fill)] px-4 py-2 text-sm sm:text-xs font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition whitespace-nowrap"
             >
               Save
             </button>
             <button
               type="button"
               onClick={() => setCreating(false)}
-              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm sm:text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               Cancel
             </button>
@@ -469,7 +469,7 @@ ${
                   </label>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-[var(--border-hairline)]/60 flex items-center justify-between text-xs text-[var(--text-muted)]">
+                <div className="mt-3 pt-2.5 border-t border-[var(--border-hairline)]/60 flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                   <span>Last run: {formatRelativeDate(rep.lastGeneratedAt)}</span>
                   {reports.length > 1 && (
                     <button
@@ -479,9 +479,9 @@ ${
                         onDeleteReport(rep.id);
                       }}
                       aria-label={`Delete ${rep.title}`}
-                      className="p-1 text-[var(--text-muted)] hover:text-[var(--status-err)] transition"
+                      className="inline-flex h-12 w-12 sm:h-7 sm:w-7 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--status-err)] hover:bg-[var(--bg-elevated)] transition shrink-0"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                     </button>
                   )}
                 </div>
@@ -490,21 +490,21 @@ ${
           })}
 
           {activeReport && (
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-3">
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-2 sm:space-y-3">
               <div className="text-xs font-semibold text-[var(--text-primary)]">
                 Included Sections
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1 sm:space-y-2">
                 {SECTION_LABELS.map((sec) => (
                   <label
                     key={sec.key}
-                    className="flex items-center gap-2.5 text-xs text-[var(--text-secondary)] cursor-pointer hover:text-[var(--text-primary)]"
+                    className="min-h-[44px] sm:min-h-0 flex items-center gap-2.5 text-xs text-[var(--text-secondary)] cursor-pointer hover:text-[var(--text-primary)]"
                   >
                     <input
                       type="checkbox"
                       checked={activeReport.sections[sec.key]}
                       onChange={() => toggleSection(sec.key)}
-                      className="accent-[#F2C94C]"
+                      className="accent-[#F2C94C] h-4 w-4 shrink-0"
                     />
                     <span>{sec.label}</span>
                   </label>
@@ -517,11 +517,11 @@ ${
         {/* Live Report Preview */}
         <div className="space-y-4 min-w-0">
           {/* Export Action Bar */}
-          <div className="no-print flex flex-wrap items-center gap-2">
+          <div className="no-print flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] hover:text-[var(--accent-amber)] transition whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm sm:text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] hover:text-[var(--accent-amber)] transition whitespace-nowrap"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               Export CSV
@@ -529,7 +529,7 @@ ${
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] hover:text-[var(--accent-amber)] transition whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm sm:text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] hover:text-[var(--accent-amber)] transition whitespace-nowrap"
             >
               <FileJson className="h-3.5 w-3.5" />
               Export JSON
@@ -537,7 +537,7 @@ ${
             <button
               type="button"
               onClick={handleExportHtml}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] hover:text-[var(--accent-amber)] transition whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm sm:text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] hover:text-[var(--accent-amber)] transition whitespace-nowrap"
             >
               <FileCode2 className="h-3.5 w-3.5" />
               Export HTML
@@ -545,7 +545,7 @@ ${
             <button
               type="button"
               onClick={handlePrintPdf}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-amber-fill)] px-3.5 py-2 text-xs font-semibold text-[#0B0E14] hover:brightness-105 transition whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-amber-fill)] px-3.5 py-2 text-sm sm:text-xs font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition whitespace-nowrap"
             >
               <Printer className="h-3.5 w-3.5" />
               Print / Save PDF
@@ -553,7 +553,7 @@ ${
           </div>
 
           {/* Printable Preview Sheet */}
-          <div className="print-only-area rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-6">
+          <div className="print-only-area rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-4 border-b border-[var(--border-hairline)]">
               <div>
                 <h2 className="text-xl font-bold text-[var(--text-primary)]">
@@ -663,7 +663,33 @@ ${
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                   Processing Job Log
                 </h3>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List (phones) */}
+                <div className="md:hidden divide-y divide-[var(--border-hairline)] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40">
+                  {jobs.slice(0, 12).map((j) => (
+                    <div key={j.id} className="p-3 space-y-1 text-xs">
+                      <div className="font-medium text-[var(--text-primary)] truncate">
+                        {j.fileName}
+                      </div>
+                      <div className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                        {j.mediaType === 'image'
+                          ? `Image · ${j.width}×${j.height} · ${(j.codec || 'png').toUpperCase()}`
+                          : `Video · ${j.width}×${j.height} · ${formatDuration(j.durationSec)}`}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
+                        <span>{j.totalStarsRemoved} stars · {formatBytes(j.outputBytes)}</span>
+                        <span className="font-sans text-[var(--text-muted)]">{j.operator}</span>
+                      </div>
+                    </div>
+                  ))}
+                  {jobs.length === 0 && (
+                    <div className="py-4 px-3 text-center text-xs text-[var(--text-muted)]">
+                      No processing jobs recorded yet.
+                    </div>
+                  )}
+                </div>
+
+                {/* Tablet & Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[600px] text-xs">
                     <thead>
                       <tr className="border-b border-[var(--border-hairline)] text-[var(--text-muted)]">
@@ -720,7 +746,25 @@ ${
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                   Team Activity
                 </h3>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List (phones) */}
+                <div className="md:hidden divide-y divide-[var(--border-hairline)] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40">
+                  {team.map((m) => (
+                    <div key={m.id} className="p-3 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-medium text-[var(--text-primary)] truncate">{m.name}</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {m.role} · {m.status}
+                        </div>
+                      </div>
+                      <div className="font-mono text-xs text-[var(--text-primary)] tabular-nums shrink-0">
+                        {m.jobsProcessed} jobs
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Tablet & Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-[var(--border-hairline)] text-[var(--text-muted)]">

@@ -1,5 +1,7 @@
 export type NavView =
+  | 'home'
   | 'studio'
+  | 'footprints'
   | 'dashboard'
   | 'team'
   | 'integrations'
@@ -43,6 +45,74 @@ export interface ImageTapEntry {
   cy: number;
 }
 
+export interface ImageRegionRect {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type CleanupMode = 'full_clean' | 'lossless_strip';
+
+export type FootprintCategory =
+  | 'prompt'
+  | 'c2pa'
+  | 'metadata'
+  | 'container'
+  | 'watermark';
+
+export type FootprintStatus =
+  | 'detected'
+  | 'removed'
+  | 'preserved'
+  | 'untouched';
+
+export interface FootprintEntry {
+  id: string;
+  category: FootprintCategory;
+  location: string; // e.g. "PNG tEXt", "JPEG APP11", "MP4 moov/udta"
+  key: string;
+  preview: string;
+  byteSize: number;
+  isAiIndicator: boolean;
+  removable: boolean;
+  status: FootprintStatus;
+}
+
+export interface FootprintReport {
+  fileName: string;
+  mediaType: MediaType;
+  container: 'PNG' | 'JPEG' | 'WebP' | 'MP4/MOV' | 'WebM' | 'Unknown';
+  mime: string;
+  originalBytes: number;
+  items: FootprintEntry[];
+  aiIndicatorCount: number;
+  removableCount: number;
+  removableBytes: number;
+  c2paPresent: boolean;
+  promptMetadataPresent: boolean;
+  aiLabelPresent: boolean;
+  iccProfilePresent: boolean;
+  supportedForLosslessStrip: boolean;
+  untouchedNotices: string[];
+  scannedAt: string;
+}
+
+export interface FootprintStripResult {
+  blob: Blob;
+  outputName: string;
+  container: FootprintReport['container'];
+  originalBytes: number;
+  outputBytes: number;
+  bytesRemoved: number;
+  removedCount: number;
+  preservedIcc: boolean;
+  preservedItems: string[];
+  removedLocations: string[];
+  verificationReport: FootprintReport;
+}
+
 export interface VideoJobRecord {
   id: string;
   mediaType?: MediaType; // defaults to 'video' for older stored records
@@ -61,6 +131,9 @@ export interface VideoJobRecord {
   presetId: ExportPresetId;
   imageFormat?: ImageExportFormat;
   manualTaps?: number;
+  manualRegions?: number;
+  footprintsRemoved?: number;
+  cleanupMode?: CleanupMode;
   stampsRemoved: number;
   drawnStarsRemoved: number;
   totalStarsRemoved: number;

@@ -48,12 +48,12 @@ export const ExportPresetPanel: React.FC<ExportPresetPanelProps> = ({
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Resolution Cap Control */}
-          <div className="inline-flex items-center gap-2">
+          <div className="flex flex-wrap sm:inline-flex items-center gap-2 w-full sm:w-auto">
             <span className="text-xs text-[var(--text-muted)] whitespace-nowrap">
               Max Res
             </span>
             <div
-              className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5"
+              className="grid grid-cols-3 sm:inline-flex flex-1 sm:flex-initial rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5"
               role="group"
               aria-label="Maximum output resolution"
             >
@@ -65,7 +65,7 @@ export const ExportPresetPanel: React.FC<ExportPresetPanelProps> = ({
                     type="button"
                     onClick={() => onChangeMaxHeight(opt.value)}
                     aria-pressed={selected}
-                    className={`px-2.5 py-1 text-[11px] font-mono font-medium rounded transition whitespace-nowrap ${
+                    className={`min-h-[48px] sm:min-h-0 px-2.5 py-1 text-xs sm:text-[11px] font-mono font-medium rounded transition whitespace-nowrap ${
                       selected
                         ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -90,7 +90,9 @@ export const ExportPresetPanel: React.FC<ExportPresetPanelProps> = ({
 
       <div
         className={`grid gap-2 ${
-          compact ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
+          compact
+            ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+            : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
         }`}
       >
         {PRESET_ORDER.map((id) => {
@@ -101,21 +103,21 @@ export const ExportPresetPanel: React.FC<ExportPresetPanelProps> = ({
               key={id}
               type="button"
               onClick={() => onSelectPreset(id)}
-              className={`text-left rounded-lg border px-3.5 py-3 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-amber)] ${
+              className={`text-left min-h-[48px] rounded-lg border px-3.5 py-3 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-amber)] ${
                 active
                   ? 'border-[var(--accent-amber)] bg-[var(--accent-amber-soft)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-elevated)]'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 min-w-0">
                 <span
-                  className={`text-sm font-semibold whitespace-nowrap ${
+                  className={`text-sm font-semibold leading-tight min-w-0 ${
                     active ? 'text-[var(--accent-amber)]' : 'text-[var(--text-primary)]'
                   }`}
                 >
                   {preset.label}
                 </span>
-                <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
                   {id === 'custom'
                     ? `${preset.bitrateMbps}M`
                     : `${Math.round(preset.bitrateFactor * 100)}%`}
@@ -162,7 +164,7 @@ export const ExportPresetPanel: React.FC<ExportPresetPanelProps> = ({
               onChange={(e) =>
                 onUpdateCustom({ codec: e.target.value as VideoCodecPref })
               }
-              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-amber)]"
+              className="w-full min-h-[48px] sm:min-h-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-amber)]"
             >
               <option value="auto">Auto (Best supported)</option>
               <option value="avc">H.264 / AVC</option>
@@ -183,7 +185,7 @@ export const ExportPresetPanel: React.FC<ExportPresetPanelProps> = ({
                   fastStart: e.target.value as 'in-memory' | 'reserve',
                 })
               }
-              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-amber)]"
+              className="w-full min-h-[48px] sm:min-h-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-amber)]"
             >
               <option value="in-memory">Fast Start (In-memory)</option>
               <option value="reserve">Standard (Reserve header)</option>
@@ -196,7 +198,7 @@ export const ExportPresetPanel: React.FC<ExportPresetPanelProps> = ({
               onClick={() =>
                 onUpdateCustom({ keepAudio: !customPreset.keepAudio })
               }
-              className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
+              className={`w-full min-h-[48px] sm:min-h-0 rounded-lg border px-3 py-2 text-sm font-medium transition-colors duration-150 ${
                 customPreset.keepAudio
                   ? 'border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] text-[var(--text-primary)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'

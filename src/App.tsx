@@ -4,11 +4,16 @@ import {
   CheckCircle2,
   FileBarChart2,
   Film,
+  Home,
   Info,
+  Keyboard,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Settings,
+  ShieldCheck,
   Sun,
   Users,
   Webhook,
@@ -18,7 +23,10 @@ import {
 import {
   ExportPresetConfig,
   ExportPresetId,
+  FootprintReport,
+  FootprintStripResult,
   ImageExportFormat,
+  ImageRegionRect,
   ImageTapEntry,
   IntegrationConfig,
   NavView,
@@ -59,8 +67,18 @@ import {
   openImageSession,
   renderCleanImage,
 } from './lib/imageProcessor';
+import {
+  inspectMediaFootprints,
+  sanitizeExportedImageBlob,
+  stripMediaFootprints,
+} from './lib/footprintEngine';
 import { ActiveStageItem } from './components/VideoStage';
+import { HomeView } from './components/HomeView';
 import { StudioView } from './components/StudioView';
+import {
+  FootprintInspectorView,
+  InspectorItem,
+} from './components/FootprintInspectorView';
 import { DashboardView } from './components/DashboardView';
 import { TeamView } from './components/TeamView';
 import { IntegrationsView } from './components/IntegrationsView';
@@ -80,21 +98,54 @@ interface CachedSession {
 interface CachedImageSession {
   session: ImageSession;
   taps: ImageTapEntry[];
+  regions: ImageRegionRect[];
   cleanCanvas: HTMLCanvasElement | null;
 }
 
 const NAV_ITEMS: Array<{
   id: NavView;
   label: string;
+  group: 'core' | 'workspace';
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'studio', label: 'Studio', icon: Film },
-  { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-  { id: 'team', label: 'Team & Access', icon: Users },
-  { id: 'integrations', label: 'Integrations', icon: Webhook },
-  { id: 'reports', label: 'Reports', icon: FileBarChart2 },
-  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'home', label: 'Home', group: 'core', icon: Home },
+  { id: 'studio', label: 'Studio', group: 'core', icon: Film },
+  { id: 'footprints', label: 'Footprint Inspector', group: 'core', icon: ShieldCheck },
+  { id: 'dashboard', label: 'Dashboard', group: 'workspace', icon: BarChart3 },
+  { id: 'team', label: 'Team & Access', group: 'workspace', icon: Users },
+  { id: 'integrations', label: 'Integrations', group: 'workspace', icon: Webhook },
+  { id: 'reports', label: 'Reports', group: 'workspace', icon: FileBarChart2 },
+  { id: 'settings', label: 'Settings', group: 'workspace', icon: Settings },
 ];
+
+const SHORTCUT_ITEMS: Array<{ keys: string[]; label: string; scope: string }> = [
+  { keys: ['Space'], label: 'Play or pause video preview', scope: 'Studio Video' },
+  { keys: ['←', '→'], label: 'Step previous or next video frame', scope: 'Studio Video' },
+  { keys: ['Ctrl / ⌘', 'Z'], label: 'Undo last Tap Star or Erase Region box', scope: 'Studio Image' },
+  { keys: ['Ctrl / ⌘', 'S'], label: 'Save active cleaned file', scope: 'Studio' },
+  { keys: ['Esc'], label: 'Close dialog, drawer, or cancel active tool', scope: 'Global' },
+  { keys: ['?'], label: 'Toggle this keyboard shortcuts sheet', scope: 'Global' },
+];
+
+function summarizeFootprintReport(report: FootprintReport): string {
+  if (report.items.length === 0) {
+    return 'Header scan: no metadata footprints found';
+  }
+  const parts: string[] = [];
+  if (report.c2paPresent) parts.push('C2PA / JUMBF');
+  if (report.promptMetadataPresent) parts.push('AI prompt text');
+  if (report.aiIndicatorCount > 0 && parts.length === 0) {
+    parts.push(
+      `${report.aiIndicatorCount} AI ${report.aiIndicatorCount === 1 ? 'marker' : 'markers'}`
+    );
+  }
+  if (parts.length === 0) {
+    parts.push(
+      `${report.items.length} metadata ${report.items.length === 1 ? 'block' : 'blocks'}`
+    );
+  }
+  return `Detected: ${parts.join(' · ')} (${report.removableCount} removable)`;
+}
 
 const FRIENDLY_ERROR: Record<string, string> = {
   engine_missing: 'Processing engine scripts did not load. Refresh the page and try again.',
@@ -116,8 +167,16 @@ function outputNameFor(fileName: string): string {
 }
 
 export default function App() {
-  const [view, setView] = useState<NavView>('studio');
+  const [view, setView] = useState<NavView>('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('lumaclear.v1.sidebarCollapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const [prefs, setPrefs] = useState<StudioPreferences>(() => storage.loadPrefs());
   const [jobs, setJobs] = useState<VideoJobRecord[]>(() => storage.loadJobs());
@@ -132,6 +191,8 @@ export default function App() {
   );
   const [queue, setQueue] = useState<ActiveStageItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [inspectorItems, setInspectorItems] = useState<InspectorItem[]>([]);
+  const [inspectorSelectedId, setInspectorSelectedId] = useState<string | null>(null);
   const [zipping, setZipping] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -158,6 +219,18 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', prefs.theme === 'dark');
   }, [prefs.theme]);
+
+  // Persist desktop sidebar rail state
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'lumaclear.v1.sidebarCollapsed',
+        sidebarCollapsed ? '1' : '0'
+      );
+    } catch {
+      // ignore restricted storage
+    }
+  }, [sidebarCollapsed]);
 
   // Warn before closing tab while encoding
   useEffect(() => {
@@ -423,6 +496,8 @@ export default function App() {
           bitrateBps: res.bitrate,
           audioStatus,
           presetId: preset.id,
+          cleanupMode: 'full_clean',
+          footprintsRemoved: item.footprintCount || 0,
           stampsRemoved: stamps,
           drawnStarsRemoved: drawn,
           totalStarsRemoved: totalStars,
@@ -490,7 +565,12 @@ export default function App() {
   );
 
   const processImageJob = useCallback(
-    async (id: string, nextTaps: ImageTapEntry[] | null, reEncodeOnly: boolean) => {
+    async (
+      id: string,
+      nextTaps: ImageTapEntry[] | null,
+      nextRegions: ImageRegionRect[] | null,
+      reEncodeOnly: boolean
+    ) => {
       const item = queueRef.current.find((q) => q.job.id === id);
       if (!item) return;
 
@@ -506,6 +586,8 @@ export default function App() {
         statusTone: 'neutral',
         statusText: reEncodeOnly
           ? `Re-exporting image (${format === 'original' ? 'original format' : format.toUpperCase()})…`
+          : nextRegions && nextRegions.length > 0
+          ? 'Applying corner-logo region removal…'
           : nextTaps && nextTaps.length > 0
           ? 'Applying manual star removal…'
           : 'Scanning image for Gemini stars…',
@@ -534,19 +616,22 @@ export default function App() {
         }
 
         const taps = nextTaps !== null ? nextTaps : cached?.taps || [];
+        const regions = nextRegions !== null ? nextRegions : cached?.regions || [];
         let cleanCanvas: HTMLCanvasElement;
         let autoCount = session.autoMarks.length;
         let manualCount = taps.length;
+        let regionCount = regions.length;
         let views = item.views;
         let viewSpot = item.view;
 
         if (reEncodeOnly && cached?.cleanCanvas) {
           cleanCanvas = cached.cleanCanvas;
         } else {
-          const rendered = renderCleanImage(session, taps);
+          const rendered = renderCleanImage(session, taps, regions);
           cleanCanvas = rendered.canvas;
           autoCount = rendered.autoCount;
           manualCount = rendered.manualCount;
+          regionCount = rendered.regionCount;
           views = rendered.views;
           viewSpot = rendered.view;
         }
@@ -554,13 +639,14 @@ export default function App() {
         imageSessionsRef.current.set(id, {
           session,
           taps,
+          regions,
           cleanCanvas,
         });
 
         patchQueueItem(id, (q) => ({
           ...q,
           progress: 0.82,
-          statusText: `Encoding ${format === 'original' ? 'cleaned image' : format.toUpperCase()}…`,
+          statusText: `Encoding clean ${format === 'original' ? 'image' : format.toUpperCase()}…`,
         }));
 
         const encoded = await encodeImageBlob(
@@ -574,7 +660,13 @@ export default function App() {
           format,
           session.sourceMime
         );
+        const sanitizedBlob = await sanitizeExportedImageBlob(
+          encoded.blob,
+          encoded.mime,
+          outputName
+        );
         const totalStars = autoCount + manualCount;
+        const totalEdits = totalStars + regionCount;
         const elapsedMs = Math.round(performance.now() - started);
         const wasAlreadyDone = item.done;
 
@@ -587,13 +679,16 @@ export default function App() {
           fps: 0,
           durationSec: 0,
           frameCount: 1,
-          outputBytes: encoded.blob.size,
+          outputBytes: sanitizedBlob.size,
           codec: encoded.codecLabel,
           bitrateBps: 0,
           audioStatus: 'none',
           presetId: presetIdRef.current,
           imageFormat: format,
+          cleanupMode: 'full_clean',
+          footprintsRemoved: item.footprintCount || 0,
           manualTaps: manualCount,
+          manualRegions: regionCount,
           stampsRemoved: autoCount,
           drawnStarsRemoved: manualCount,
           totalStarsRemoved: totalStars,
@@ -603,14 +698,14 @@ export default function App() {
           createdAt: item.job.createdAt || new Date().toISOString(),
         };
 
-        const newAfterUrl = URL.createObjectURL(encoded.blob);
+        const newAfterUrl = URL.createObjectURL(sanitizedBlob);
         const fmtUpper = encoded.codecLabel.toUpperCase();
         const statusText =
-          totalStars === 0
-            ? 'No Gemini star found automatically. Turn on Tap Star and click directly on a star to remove it.'
+          totalEdits === 0
+            ? 'No Gemini star found automatically. Use Tap Star or Erase Region to remove visible marks.'
             : reEncodeOnly
-            ? `Re-exported ${outputName} (${fmtUpper}) · Ready to save.`
-            : `Removed ${totalStars} ${totalStars === 1 ? 'star' : 'stars'} (${autoCount} auto · ${manualCount} tap) · Ready to save.`;
+            ? `Re-exported ${outputName} (${fmtUpper}) · Metadata stripped · Ready to save.`
+            : `Removed ${totalStars} ${totalStars === 1 ? 'star' : 'stars'} (${autoCount} auto · ${manualCount} tap)${regionCount > 0 ? ` · ${regionCount} logo ${regionCount === 1 ? 'box' : 'boxes'}` : ''} · Metadata stripped.`;
 
         patchQueueItem(id, (q) => {
           if (q.afterUrl) URL.revokeObjectURL(q.afterUrl);
@@ -619,7 +714,7 @@ export default function App() {
             mediaType: 'image',
             busy: false,
             done: true,
-            pickMode: totalStars === 0,
+            pickMode: totalEdits === 0,
             progress: 1,
             width: session.width,
             height: session.height,
@@ -628,13 +723,14 @@ export default function App() {
             views,
             view: viewSpot,
             manualTapCount: manualCount,
+            manualRegionCount: regionCount,
             afterUrl: newAfterUrl,
-            outputBlob: encoded.blob,
+            outputBlob: sanitizedBlob,
             revealNonce:
               isInitial && totalStars > 0 && currentPrefs.autoReveal
                 ? q.revealNonce + 1
                 : q.revealNonce,
-            statusTone: totalStars === 0 ? 'warn' : 'ok',
+            statusTone: totalEdits === 0 ? 'warn' : 'ok',
             statusText,
             job: nextRecord,
           };
@@ -648,7 +744,7 @@ export default function App() {
           notify(
             totalStars > 0
               ? `Finished cleaning ${item.job.fileName}.`
-              : `No star detected automatically in ${item.job.fileName}. Tap any star to remove it.`,
+              : `No star detected automatically in ${item.job.fileName}. Use Tap Star or Erase Region.`,
             totalStars > 0 ? 'ok' : 'warn'
           );
         }
@@ -683,10 +779,15 @@ export default function App() {
   );
 
   const enqueueImageJob = useCallback(
-    (id: string, nextTaps: ImageTapEntry[] | null = null, reEncodeOnly = false) => {
+    (
+      id: string,
+      nextTaps: ImageTapEntry[] | null = null,
+      nextRegions: ImageRegionRect[] | null = null,
+      reEncodeOnly = false
+    ) => {
       lineRef.current = lineRef.current
         .catch(() => {})
-        .then(() => processImageJob(id, nextTaps, reEncodeOnly));
+        .then(() => processImageJob(id, nextTaps, nextRegions, reEncodeOnly));
     },
     [processImageJob]
   );
@@ -744,6 +845,10 @@ export default function App() {
           done: false,
           hasSound: false,
           manualTapCount: 0,
+          manualRegionCount: 0,
+          footprintCount: 0,
+          footprintAiCount: 0,
+          footprintSummary: 'Scanning container metadata…',
           beforeUrl: URL.createObjectURL(file),
           afterUrl: null,
           beforeCanvas: null,
@@ -760,14 +865,31 @@ export default function App() {
       setSelectedId(newItems[0].job.id);
       setView('studio');
       newItems.forEach((it) => {
+        // Lightweight background binary footprint scan for every file dropped in Studio
+        inspectMediaFootprints(it.file)
+          .then((report) => {
+            patchQueueItem(it.job.id, (q) => ({
+              ...q,
+              footprintCount: report.items.length,
+              footprintAiCount: report.aiIndicatorCount,
+              footprintSummary: summarizeFootprintReport(report),
+            }));
+          })
+          .catch(() => {
+            patchQueueItem(it.job.id, (q) => ({
+              ...q,
+              footprintSummary: 'Header scan unavailable for this file',
+            }));
+          });
+
         if (it.mediaType === 'image') {
-          enqueueImageJob(it.job.id, [], false);
+          enqueueImageJob(it.job.id, [], [], false);
         } else {
           enqueueJob(it.job.id);
         }
       });
     },
-    [enqueueImageJob, enqueueJob, notify]
+    [enqueueImageJob, enqueueJob, notify, patchQueueItem]
   );
 
   const handleRemoveItem = useCallback((id: string) => {
@@ -824,7 +946,7 @@ export default function App() {
           cy: pt.cy,
         },
       ];
-      enqueueImageJob(id, nextTaps, false);
+      enqueueImageJob(id, nextTaps, null, false);
     },
     [enqueueImageJob]
   );
@@ -835,7 +957,7 @@ export default function App() {
       if (!item || item.busy || item.mediaType !== 'image') return;
       const existing = imageSessionsRef.current.get(id)?.taps || [];
       if (!existing.length) return;
-      enqueueImageJob(id, existing.slice(0, -1), false);
+      enqueueImageJob(id, existing.slice(0, -1), null, false);
     },
     [enqueueImageJob]
   );
@@ -846,9 +968,168 @@ export default function App() {
       if (!item || item.busy || item.mediaType !== 'image') return;
       const existing = imageSessionsRef.current.get(id)?.taps || [];
       if (!existing.length) return;
-      enqueueImageJob(id, [], false);
+      enqueueImageJob(id, [], null, false);
     },
     [enqueueImageJob]
+  );
+
+  const handleAddImageRegion = useCallback(
+    (id: string, rect: { x: number; y: number; width: number; height: number }) => {
+      const item = queueRef.current.find((q) => q.job.id === id);
+      if (!item || item.busy || item.mediaType !== 'image') return;
+      const existing = imageSessionsRef.current.get(id)?.regions || [];
+      const nextRegions: ImageRegionRect[] = [
+        ...existing,
+        {
+          id: `reg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          ...rect,
+        },
+      ];
+      enqueueImageJob(id, null, nextRegions, false);
+    },
+    [enqueueImageJob]
+  );
+
+  const handleUndoImageRegion = useCallback(
+    (id: string) => {
+      const item = queueRef.current.find((q) => q.job.id === id);
+      if (!item || item.busy || item.mediaType !== 'image') return;
+      const existing = imageSessionsRef.current.get(id)?.regions || [];
+      if (!existing.length) return;
+      enqueueImageJob(id, null, existing.slice(0, -1), false);
+    },
+    [enqueueImageJob]
+  );
+
+  const handleClearImageRegions = useCallback(
+    (id: string) => {
+      const item = queueRef.current.find((q) => q.job.id === id);
+      if (!item || item.busy || item.mediaType !== 'image') return;
+      const existing = imageSessionsRef.current.get(id)?.regions || [];
+      if (!existing.length) return;
+      enqueueImageJob(id, null, [], false);
+    },
+    [enqueueImageJob]
+  );
+
+  const handleInspectFiles = useCallback(
+    async (files: File[]) => {
+      const valid = files.filter((f) => isVideoFile(f) || isImageFile(f));
+      if (!valid.length) {
+        notify('Please choose PNG, JPEG, WebP, MP4, MOV, M4V, or WebM files.', 'warn');
+        return;
+      }
+      const scanned: InspectorItem[] = [];
+      for (const file of valid) {
+        try {
+          const report = await inspectMediaFootprints(file);
+          scanned.push({
+            id: `fp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            file,
+            report,
+            stripResult: null,
+            verifiedReport: null,
+          });
+        } catch {
+          notify(`Could not inspect ${file.name}.`, 'err');
+        }
+      }
+      if (!scanned.length) return;
+      setInspectorItems((prev) => [...scanned, ...prev]);
+      setInspectorSelectedId(scanned[0].id);
+      setView('footprints');
+    },
+    [notify]
+  );
+
+  const handleInspectFromStudio = useCallback(
+    (file: File) => {
+      void handleInspectFiles([file]);
+    },
+    [handleInspectFiles]
+  );
+
+  const handleStripMetadataOnly = useCallback(
+    async (id: string) => {
+      const item = queueRef.current.find((q) => q.job.id === id);
+      if (!item || item.busy || item.stripBusy) return;
+      patchQueueItem(id, (q) => ({ ...q, stripBusy: true }));
+      try {
+        const result = await stripMediaFootprints(item.file, {
+          preserveIcc: true,
+          fileName: item.file.name,
+        });
+        downloadBlob(result.blob, result.outputName);
+        const nowIso = new Date().toISOString();
+        const record: VideoJobRecord = {
+          ...item.job,
+          id: `${item.job.id}-strip-${Date.now()}`,
+          outputName: result.outputName,
+          outputBytes: result.outputBytes,
+          cleanupMode: 'lossless_strip',
+          footprintsRemoved: result.removedCount,
+          stampsRemoved: 0,
+          drawnStarsRemoved: 0,
+          totalStarsRemoved: 0,
+          processingMs: 0,
+          status: 'done',
+          operator: prefsRef.current.activeOperator,
+          createdAt: nowIso,
+        };
+        upsertJobRecord(record, true);
+        patchQueueItem(id, (q) => ({
+          ...q,
+          stripBusy: false,
+          footprintSummary: `Lossless strip saved (${result.removedCount} removed · ${result.verificationReport.removableCount} left)`,
+        }));
+        notify(
+          result.removedCount > 0
+            ? `Saved ${result.outputName} with ${result.removedCount} metadata ${result.removedCount === 1 ? 'block' : 'blocks'} removed (lossless).`
+            : `Saved ${result.outputName} — no removable metadata blocks found.`,
+          'ok'
+        );
+      } catch {
+        patchQueueItem(id, (q) => ({ ...q, stripBusy: false }));
+        notify(
+          'Lossless metadata strip is unavailable for this container. Save the re-exported file from Studio instead.',
+          'warn'
+        );
+      }
+    },
+    [notify, patchQueueItem, upsertJobRecord]
+  );
+
+  const handleRecordLosslessStrip = useCallback(
+    (item: InspectorItem, result: FootprintStripResult) => {
+      const record: VideoJobRecord = {
+        id: `strip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        mediaType: item.report.mediaType,
+        fileName: item.file.name,
+        outputName: result.outputName,
+        width: 0,
+        height: 0,
+        fps: 0,
+        durationSec: 0,
+        frameCount: item.report.mediaType === 'image' ? 1 : 0,
+        inputBytes: result.originalBytes,
+        outputBytes: result.outputBytes,
+        codec: result.container.toLowerCase(),
+        bitrateBps: 0,
+        audioStatus: 'none',
+        presetId: presetIdRef.current,
+        cleanupMode: 'lossless_strip',
+        footprintsRemoved: result.removedCount,
+        stampsRemoved: 0,
+        drawnStarsRemoved: 0,
+        totalStarsRemoved: 0,
+        processingMs: 0,
+        status: 'done',
+        operator: prefsRef.current.activeOperator,
+        createdAt: new Date().toISOString(),
+      };
+      upsertJobRecord(record, true);
+    },
+    [upsertJobRecord]
   );
 
   const handleReExportPreset = useCallback(
@@ -857,10 +1138,10 @@ export default function App() {
       if (!item || item.busy) return;
       if (item.mediaType === 'image') {
         if (!imageSessionsRef.current.has(id)) {
-          enqueueImageJob(id, [], false);
+          enqueueImageJob(id, [], [], false);
           return;
         }
-        enqueueImageJob(id, null, true);
+        enqueueImageJob(id, null, null, true);
         return;
       }
       if (!sessionsRef.current.has(id)) {
@@ -884,7 +1165,7 @@ export default function App() {
         job: { ...q.job, status: 'queued', errorMessage: undefined },
       }));
       if (item.mediaType === 'image') {
-        enqueueImageJob(id, [], false);
+        enqueueImageJob(id, [], [], false);
       } else {
         enqueueJob(id, null, false);
       }
@@ -966,14 +1247,174 @@ export default function App() {
     notify('Loaded sample processing history.', 'ok');
   }, [notify]);
 
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Global keyboard shortcuts (Ctrl/Cmd+S save, Ctrl/Cmd+Z undo image edit, ? sheet, Esc close)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const isEditable =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        Boolean(target?.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (shortcutsOpen) {
+          e.preventDefault();
+          setShortcutsOpen(false);
+          return;
+        }
+        if (mobileMenuOpen) {
+          e.preventDefault();
+          setMobileMenuOpen(false);
+          return;
+        }
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        if (view === 'studio') {
+          const active =
+            queueRef.current.find((q) => q.job.id === selectedId) ||
+            queueRef.current[0];
+          if (active?.done && active.outputBlob && !active.busy) {
+            e.preventDefault();
+            handleSaveItem(active.job.id);
+          }
+        }
+        return;
+      }
+
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === 'z' &&
+        !e.shiftKey &&
+        !isEditable &&
+        view === 'studio'
+      ) {
+        const active =
+          queueRef.current.find((q) => q.job.id === selectedId) ||
+          queueRef.current[0];
+        if (active && active.mediaType === 'image' && !active.busy) {
+          const sess = imageSessionsRef.current.get(active.job.id);
+          if (sess && sess.regions.length > 0) {
+            e.preventDefault();
+            handleUndoImageRegion(active.job.id);
+          } else if (sess && sess.taps.length > 0) {
+            e.preventDefault();
+            handleUndoImageTap(active.job.id);
+          }
+        }
+        return;
+      }
+
+      if (!isEditable && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    handleSaveItem,
+    handleUndoImageRegion,
+    handleUndoImageTap,
+    mobileMenuOpen,
+    selectedId,
+    shortcutsOpen,
+    view,
+  ]);
+
   const currentNavLabel = NAV_ITEMS.find((n) => n.id === view)?.label || 'Studio';
   const latestJob = jobs[0] || null;
   const activeCount = queue.filter((q) => q.busy).length;
+  const studioHasStickyBar = view === 'studio' && queue.length > 0;
+  const operatorInitials = prefs.activeOperator
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'LC';
 
-  const renderSidebarContent = () => (
+  const coreNavItems = NAV_ITEMS.filter((n) => n.group === 'core');
+  const workspaceNavItems = NAV_ITEMS.filter((n) => n.group === 'workspace');
+
+  const renderNavGroup = (
+    items: typeof NAV_ITEMS,
+    label: string,
+    compact: boolean
+  ) => (
+    <div className="space-y-1">
+      {!compact && (
+        <div className="px-3 pb-1 text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+          {label}
+        </div>
+      )}
+      {items.map((item) => {
+        const Icon = item.icon;
+        const active = view === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            title={compact ? item.label : undefined}
+            aria-label={compact ? item.label : undefined}
+            aria-current={active ? 'page' : undefined}
+            onClick={() => {
+              setView(item.id);
+              setMobileMenuOpen(false);
+            }}
+            className={`relative w-full flex items-center ${
+              compact ? 'justify-center px-2' : 'justify-between px-3'
+            } gap-3 rounded-lg min-h-[48px] lg:min-h-0 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+              active
+                ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <span className={`flex items-center ${compact ? '' : 'gap-3 min-w-0'}`}>
+              <Icon className="h-4.5 w-4.5 shrink-0" />
+              {!compact && <span className="truncate">{item.label}</span>}
+            </span>
+            {item.id === 'studio' && activeCount > 0 && (
+              compact ? (
+                <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-amber-fill)] px-1 font-mono text-[10px] font-bold text-[var(--accent-amber-ink)] tabular-nums">
+                  {activeCount}
+                </span>
+              ) : (
+                <span className="font-mono text-xs tabular-nums text-[var(--accent-amber)]">
+                  {activeCount}
+                </span>
+              )
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const renderSidebarContent = (compact: boolean) => (
     <div className="flex flex-col h-full">
-      <div className="h-16 px-5 flex items-center justify-between border-b border-[var(--border-hairline)] shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div
+        className={`h-16 ${
+          compact ? 'px-3 justify-center' : 'px-4 justify-between'
+        } flex items-center border-b border-[var(--border-hairline)] shrink-0`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setView('home');
+            setMobileMenuOpen(false);
+          }}
+          title={compact ? 'LumaClear Studio' : undefined}
+          aria-label="Go to LumaClear Studio Home"
+          className="flex items-center gap-2.5 min-w-0 text-left rounded-lg"
+        >
           <div className="h-8 w-8 rounded-lg bg-[var(--accent-amber-soft)] flex items-center justify-center shrink-0">
             <svg
               viewBox="0 0 24 24"
@@ -984,93 +1425,117 @@ export default function App() {
               <path d="M12 2c.7 5.5 4.5 9.3 10 10-5.5.7-9.3 4.5-10 10-.7-5.5-4.5-9.3-10-10 5.5-.7 9.3-4.5 10-10z" />
             </svg>
           </div>
-          <span className="font-bold tracking-tight text-base text-[var(--text-primary)] truncate">
-            LumaClear Studio
-          </span>
-        </div>
+          {!compact && (
+            <span className="font-bold tracking-tight text-base text-[var(--text-primary)] truncate">
+              LumaClear Studio
+            </span>
+          )}
+        </button>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Close navigation"
-          className="lg:hidden rounded-md p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          className="lg:hidden inline-flex h-12 w-12 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] shrink-0 -mr-2"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Primary navigation">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = view === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setView(item.id);
-                setMobileMenuOpen(false);
-              }}
-              className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition whitespace-nowrap ${
-                active
-                  ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <Icon className="h-4.5 w-4.5 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {item.id === 'studio' && activeCount > 0 && (
-                <span className="font-mono text-xs tabular-nums text-[var(--accent-amber)]">
-                  {activeCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav
+        className="flex-1 px-2.5 py-4 space-y-4 overflow-y-auto"
+        aria-label="Primary navigation"
+      >
+        {renderNavGroup(coreNavItems, 'Core', compact)}
+        <div className="border-t border-[var(--border-hairline)] mx-1" />
+        {renderNavGroup(workspaceNavItems, 'Workspace', compact)}
       </nav>
 
-      <div className="p-4 border-t border-[var(--border-hairline)] shrink-0">
-        <div className="text-xs font-medium text-[var(--text-primary)] truncate">
-          {prefs.activeOperator}
-        </div>
-        <div className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5 truncate">
-          Local Workspace · {EXPORT_PRESETS[activePresetId].label.replace(' MP4', '')}
-        </div>
+      <div className="p-3 border-t border-[var(--border-hairline)] shrink-0 space-y-2">
+        {compact ? (
+          <div
+            title={`${prefs.activeOperator} · Local Workspace`}
+            className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--bg-elevated)] font-mono text-xs font-semibold text-[var(--text-primary)]"
+          >
+            {operatorInitials}
+          </div>
+        ) : (
+          <div className="px-1">
+            <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+              {prefs.activeOperator}
+            </div>
+            <div className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5 truncate">
+              Local Workspace · {EXPORT_PRESETS[activePresetId].label.replace(' MP4', '')}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setSidebarCollapsed((c) => !c)}
+          aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+          className={`hidden lg:flex w-full items-center ${
+            compact ? 'justify-center px-2' : 'justify-between px-2.5'
+          } gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition-colors`}
+        >
+          {!compact && <span>Collapse rail</span>}
+          {compact ? (
+            <PanelLeftOpen className="h-4 w-4 shrink-0" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4 shrink-0" />
+          )}
+        </button>
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex">
-      {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] z-30">
-        {renderSidebarContent()}
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
+      {/* Desktop Sidebar (collapsible icon rail) */}
+      <aside
+        className={`no-print hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] z-30 transition-[width] duration-200 ${
+          sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-64'
+        }`}
+      >
+        {renderSidebarContent(sidebarCollapsed)}
       </aside>
 
       {/* Mobile Drawer Sidebar */}
       {mobileMenuOpen && (
-        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
+        <div
+          className="no-print fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative w-64 max-w-[82vw] h-full bg-[var(--bg-surface)] border-r border-[var(--border-hairline)] z-10 shadow-2xl">
-            {renderSidebarContent()}
+            {renderSidebarContent(false)}
           </aside>
         </div>
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Top Header */}
-        <header className="no-print sticky top-0 z-20 h-16 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+      <div
+        className={`flex-1 flex flex-col min-w-0 transition-[padding] duration-200 ${
+          sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
+        }`}
+      >
+        {/* Top Header (64px on mobile for crisp 48px Android touch targets) */}
+        <header className="no-print sticky top-0 z-20 h-16 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm px-2.5 sm:px-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
-              className="lg:hidden rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="lg:hidden inline-flex h-12 w-12 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] shrink-0"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -1085,7 +1550,17 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+              className="hidden sm:inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] h-9 w-9 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition shrink-0"
+            >
+              <Keyboard className="h-4 w-4" />
+            </button>
+
             <button
               type="button"
               onClick={() =>
@@ -1097,7 +1572,10 @@ export default function App() {
               aria-label={
                 prefs.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
               }
-              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition shrink-0"
+              title={
+                prefs.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+              }
+              className="inline-flex h-12 w-12 lg:h-9 lg:w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition shrink-0"
             >
               {prefs.theme === 'dark' ? (
                 <Sun className="h-4 w-4" />
@@ -1121,16 +1599,31 @@ export default function App() {
             <button
               type="button"
               onClick={() => headerFileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-amber-fill)] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#0B0E14] hover:brightness-105 transition whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[48px] lg:min-h-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-amber-fill)] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[var(--accent-amber-ink)] hover:brightness-95 transition whitespace-nowrap shrink-0"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 shrink-0" />
               <span>Add Media</span>
             </button>
           </div>
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={`flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 focus:outline-none ${
+            studioHasStickyBar
+              ? 'pb-[calc(11.5rem+env(safe-area-inset-bottom))] lg:pb-24'
+              : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8'
+          }`}
+        >
+          {view === 'home' && (
+            <HomeView
+              onNavigate={setView}
+              onTriggerAddMedia={() => headerFileInputRef.current?.click()}
+            />
+          )}
+
           {view === 'studio' && (
             <StudioView
               queue={queue}
@@ -1160,8 +1653,39 @@ export default function App() {
               onImageTap={handleImageTap}
               onUndoImageTap={handleUndoImageTap}
               onClearImageTaps={handleClearImageTaps}
+              onAddImageRegion={handleAddImageRegion}
+              onUndoImageRegion={handleUndoImageRegion}
+              onClearImageRegions={handleClearImageRegions}
+              onInspectFootprints={handleInspectFromStudio}
+              onStripMetadataOnly={handleStripMetadataOnly}
               onReExportPreset={handleReExportPreset}
               onLoadSamples={handleLoadSamples}
+            />
+          )}
+
+          {view === 'footprints' && (
+            <FootprintInspectorView
+              items={inspectorItems}
+              selectedId={inspectorSelectedId}
+              onSelectItem={setInspectorSelectedId}
+              onInspectFiles={handleInspectFiles}
+              onUpdateItem={(id, patch) => {
+                setInspectorItems((prev) =>
+                  prev.map((it) => (it.id === id ? { ...it, ...patch } : it))
+                );
+              }}
+              onRemoveItem={(id) => {
+                setInspectorItems((prev) => {
+                  const next = prev.filter((it) => it.id !== id);
+                  setInspectorSelectedId((cur) =>
+                    cur === id ? next[0]?.id || null : cur
+                  );
+                  return next;
+                });
+              }}
+              onOpenInStudio={(file) => handleFilesAdded([file])}
+              onRecordLosslessStrip={handleRecordLosslessStrip}
+              onNotify={notify}
             />
           )}
 
@@ -1300,9 +1824,141 @@ export default function App() {
         </main>
       </div>
 
-      {/* Toast Stack */}
+      {/* Keyboard Shortcuts Modal */}
+      {shortcutsOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shortcuts-modal-title"
+        >
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={() => setShortcutsOpen(false)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Keyboard className="h-4 w-4 text-[var(--accent-amber)]" />
+                <h2
+                  id="shortcuts-modal-title"
+                  className="text-sm font-semibold text-[var(--text-primary)]"
+                >
+                  Keyboard shortcuts
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                aria-label="Close shortcuts dialog"
+                className="inline-flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition -mr-2 sm:mr-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ul className="divide-y divide-[var(--border-hairline)]">
+              {SHORTCUT_ITEMS.map((item) => (
+                <li
+                  key={item.label}
+                  className="px-5 py-3 flex items-center justify-between gap-4 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium text-[var(--text-primary)]">
+                      {item.label}
+                    </div>
+                    <div className="text-[11px] font-mono text-[var(--text-muted)]">
+                      {item.scope}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {item.keys.map((k) => (
+                      <kbd
+                        key={k}
+                        className="rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-primary)]"
+                      >
+                        {k}
+                      </kbd>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {/* Fixed Mobile Bottom Navigation Bar (phones & small tablets) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-5 h-16">
+          {(
+            [
+              { id: 'home', label: 'Home', icon: Home },
+              { id: 'studio', label: 'Studio', icon: Film },
+              { id: 'footprints', label: 'Inspect', icon: ShieldCheck },
+              { id: 'dashboard', label: 'Stats', icon: BarChart3 },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = view === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => {
+                  setView(tab.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`relative flex flex-col items-center justify-center gap-1 min-h-[48px] text-[11px] font-medium transition-colors ${
+                  active
+                    ? 'text-[var(--accent-amber)]'
+                    : 'text-[var(--text-muted)] active:text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="relative">
+                  <Icon className="h-5 w-5" />
+                  {tab.id === 'studio' && activeCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-amber-fill)] px-1 font-mono text-[10px] font-bold text-[var(--accent-amber-ink)] tabular-nums">
+                      {activeCount}
+                    </span>
+                  )}
+                </span>
+                <span className="leading-none truncate max-w-full px-0.5">{tab.label}</span>
+                {active && (
+                  <span className="absolute top-0 inset-x-3 h-0.5 rounded-b bg-[var(--accent-amber)]" />
+                )}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen(true)}
+            className={`relative flex flex-col items-center justify-center gap-1 min-h-[48px] text-[11px] font-medium transition-colors ${
+              ['team', 'integrations', 'reports', 'settings'].includes(view)
+                ? 'text-[var(--accent-amber)]'
+                : 'text-[var(--text-muted)] active:text-[var(--text-primary)]'
+            }`}
+          >
+            <Menu className="h-5 w-5" />
+            <span className="leading-none truncate max-w-full px-0.5">More</span>
+            {['team', 'integrations', 'reports', 'settings'].includes(view) && (
+              <span className="absolute top-0 inset-x-3 h-0.5 rounded-b bg-[var(--accent-amber)]" />
+            )}
+          </button>
+        </div>
+      </nav>
+
+      {/* Toast Stack (lifts above mobile tab bar and sticky Studio export bar) */}
       <div
-        className="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
+        className={`no-print fixed right-3 sm:right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2rem)] pointer-events-none transition-[bottom] duration-200 ${
+          studioHasStickyBar
+            ? 'bottom-[calc(12.25rem+env(safe-area-inset-bottom))] lg:bottom-20'
+            : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4'
+        }`}
         aria-live="polite"
       >
         {toasts.map((t) => (
@@ -1321,7 +1977,15 @@ export default function App() {
             ) : (
               <Info className="h-4 w-4 text-[var(--accent-amber)] shrink-0 mt-0.5" />
             )}
-            <span className="leading-snug">{t.title}</span>
+            <span className="leading-snug flex-1 min-w-0">{t.title}</span>
+            <button
+              type="button"
+              onClick={() => dismissToast(t.id)}
+              aria-label="Dismiss notification"
+              className="inline-flex h-10 w-10 sm:h-6 sm:w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] transition shrink-0 -my-2 -mr-2 sm:my-0 sm:mr-0"
+            >
+              <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            </button>
           </div>
         ))}
       </div>

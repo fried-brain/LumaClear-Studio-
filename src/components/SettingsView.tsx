@@ -77,7 +77,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Appearance & Behavior */}
-      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-5">
+      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-5">
         <h2 className="text-base font-semibold text-[var(--text-primary)]">
           Appearance & Playback
         </h2>
@@ -89,11 +89,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Broadcast dark obsidian studio or crisp light studio
             </div>
           </div>
-          <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 self-start sm:self-auto">
+          <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto self-stretch sm:self-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5">
             <button
               type="button"
               onClick={() => onUpdatePrefs({ theme: 'dark' })}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              className={`min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
                 prefs.theme === 'dark'
                   ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -105,7 +105,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => onUpdatePrefs({ theme: 'light' })}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              className={`min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
                 prefs.theme === 'light'
                   ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -117,7 +117,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
+        <div className="min-h-[48px] flex items-center justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
           <div>
             <div className="text-sm font-medium text-[var(--text-primary)]">
               Auto-play Zoom Reveal
@@ -138,7 +138,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </label>
         </div>
 
-        <div className="flex items-center justify-between gap-4">
+        <div className="min-h-[48px] flex items-center justify-between gap-4">
           <div>
             <div className="text-sm font-medium text-[var(--text-primary)]">
               Reduce Motion
@@ -161,7 +161,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* Encoding Defaults */}
-      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-5">
+      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-5">
         <h2 className="text-base font-semibold text-[var(--text-primary)]">
           Processing & MP4 Defaults
         </h2>
@@ -176,7 +176,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onChange={(e) =>
                 onUpdatePrefs({ defaultPreset: e.target.value as ExportPresetId })
               }
-              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
+              className="w-full min-h-[48px] sm:min-h-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
             >
               {Object.values(EXPORT_PRESETS).map((p) => (
                 <option key={p.id} value={p.id}>
@@ -193,7 +193,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <select
               value={prefs.activeOperator}
               onChange={(e) => onUpdatePrefs({ activeOperator: e.target.value })}
-              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
+              className="w-full min-h-[48px] sm:min-h-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
             >
               {team.map((m) => (
                 <option key={m.id} value={m.name}>
@@ -256,7 +256,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* Local Storage & Backup */}
-      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-primary)]">
@@ -271,11 +271,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 pt-1">
           <button
             type="button"
             onClick={handleBackup}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition"
+            className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm sm:text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition"
           >
             <Download className="h-3.5 w-3.5" />
             Export Workspace JSON
@@ -284,7 +284,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={onLoadSamples}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition"
+            className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm sm:text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Load Sample History
@@ -293,28 +293,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={onClearHistory}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-err)] hover:border-[var(--status-err)] transition"
+            className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm sm:text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-err)] hover:border-[var(--status-err)] transition"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Clear Job History
           </button>
 
           {confirmReset ? (
-            <div className="inline-flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:inline-flex items-stretch sm:items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => {
                   onResetWorkspace();
                   setConfirmReset(false);
                 }}
-                className="rounded-lg bg-[var(--status-err)] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 transition"
+                className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center rounded-lg bg-[var(--status-err)] px-3.5 py-2 text-sm sm:text-xs font-semibold text-white hover:brightness-110 transition"
               >
                 Confirm Reset
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] px-2"
+                className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] sm:border-transparent text-sm sm:text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] px-2"
               >
                 Cancel
               </button>
@@ -323,7 +323,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="rounded-lg border border-[var(--status-err)]/40 px-3.5 py-2 text-xs font-medium text-[var(--status-err)] hover:bg-[var(--status-err)]/10 transition"
+              className="w-full sm:w-auto min-h-[48px] sm:min-h-0 inline-flex items-center justify-center rounded-lg border border-[var(--status-err)]/40 px-3.5 py-2 text-sm sm:text-xs font-medium text-[var(--status-err)] hover:bg-[var(--status-err)]/10 transition"
             >
               Reset All Data
             </button>
@@ -332,7 +332,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* Privacy & Attribution */}
-      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-2 text-xs text-[var(--text-secondary)]">
+      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-2 text-xs text-[var(--text-secondary)]">
         <h2 className="text-sm font-semibold text-[var(--text-primary)]">
           Privacy & Attribution
         </h2>
@@ -343,7 +343,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           Use only on videos you created or have permission to edit. The invisible SynthID watermark remains completely untouched.
         </p>
         <p className="pt-1 text-[var(--text-muted)]">
-          Engine credit:{' '}
+          Built by{' '}
+          <span className="text-[var(--text-secondary)] font-medium">
+            Aman Verma
+          </span>
+          {' · '}Engine credit:{' '}
           <a
             href="https://www.instagram.com/rohitkunte.ai/"
             target="_blank"

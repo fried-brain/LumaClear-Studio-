@@ -42,7 +42,9 @@ export const ImageExportPanel: React.FC<ImageExportPanelProps> = ({
 
       <div
         className={`grid gap-2 ${
-          compact ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
+          compact
+            ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+            : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
         }`}
       >
         {IMAGE_FORMAT_OPTIONS.map((opt) => {
@@ -52,21 +54,21 @@ export const ImageExportPanel: React.FC<ImageExportPanelProps> = ({
               key={opt.id}
               type="button"
               onClick={() => onChangeFormat(opt.id)}
-              className={`text-left rounded-lg border px-3.5 py-3 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-amber)] ${
+              className={`text-left min-h-[48px] rounded-lg border px-3.5 py-3 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-amber)] ${
                 active
                   ? 'border-[var(--accent-amber)] bg-[var(--accent-amber-soft)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-elevated)]'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 min-w-0">
                 <span
-                  className={`text-sm font-semibold whitespace-nowrap ${
+                  className={`text-sm font-semibold leading-tight min-w-0 ${
                     active ? 'text-[var(--accent-amber)]' : 'text-[var(--text-primary)]'
                   }`}
                 >
                   {opt.label}
                 </span>
-                <span className="font-mono text-[11px] uppercase text-[var(--text-muted)]">
+                <span className="font-mono text-[11px] uppercase text-[var(--text-muted)] shrink-0">
                   {opt.id === 'original' ? 'auto' : opt.id}
                 </span>
               </div>
