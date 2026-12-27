@@ -135,7 +135,7 @@ function buildPayload(item: IntegrationConfig, job: VideoJobRecord | null): stri
             fields: [
               { name: 'Stars Removed', value: `${sample.totalStarsRemoved} total`, inline: true },
               { name: 'Resolution', value: `${sample.width}×${sample.height}`, inline: true },
-              { name: 'Output MP4', value: `${formatBytes(sample.outputBytes)}`, inline: true },
+              { name: 'Output File', value: `${formatBytes(sample.outputBytes)}`, inline: true },
               { name: 'Audio', value: sample.audioStatus, inline: true },
               { name: 'Preset', value: presetLabel, inline: true },
               { name: 'Operator', value: sample.operator, inline: true },
@@ -160,6 +160,7 @@ function buildPayload(item: IntegrationConfig, job: VideoJobRecord | null): stri
       timestamp: new Date().toISOString(),
       payload: {
         jobId: sample.id,
+        mediaType: sample.mediaType || 'video',
         inputFile: sample.fileName,
         outputFile: sample.outputName,
         dimensions: { width: sample.width, height: sample.height, fps: sample.fps },
@@ -170,8 +171,8 @@ function buildPayload(item: IntegrationConfig, job: VideoJobRecord | null): stri
           drawnStars: sample.drawnStarsRemoved,
         },
         export: {
-          container: 'mp4',
-          preset: sample.presetId,
+          container: sample.mediaType === 'image' ? sample.codec : 'mp4',
+          preset: sample.mediaType === 'image' ? sample.imageFormat || 'original' : sample.presetId,
           codec: sample.codec,
           bitrateBps: sample.bitrateBps,
           outputBytes: sample.outputBytes,

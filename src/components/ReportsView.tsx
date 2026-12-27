@@ -153,6 +153,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const handleExportCsv = () => {
     const header = [
       'Job ID',
+      'Type',
       'File Name',
       'Output Name',
       'Resolution',
@@ -174,15 +175,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     ];
     const rows = jobs.map((j) => [
       j.id,
+      j.mediaType === 'image' ? 'Image' : 'Video',
       j.fileName,
       j.outputName,
       `${j.width}x${j.height}`,
-      j.fps,
-      j.durationSec.toFixed(2),
+      j.mediaType === 'image' ? '' : j.fps,
+      j.mediaType === 'image' ? '' : j.durationSec.toFixed(2),
       j.frameCount,
-      j.presetId,
+      j.mediaType === 'image' ? j.imageFormat || 'original' : j.presetId,
       j.codec,
-      (j.bitrateBps / 1_000_000).toFixed(2),
+      j.mediaType === 'image' ? '' : (j.bitrateBps / 1_000_000).toFixed(2),
       j.audioStatus,
       j.stampsRemoved,
       j.drawnStarsRemoved,
@@ -298,10 +300,10 @@ ${
 }
 ${
   sec.jobLog
-    ? `<h2>Processing Job Log</h2><table><thead><tr><th>File</th><th>Resolution</th><th>Stars</th><th>Output</th><th>Audio</th><th>Operator</th></tr></thead><tbody>${jobs
+    ? `<h2>Processing Job Log</h2><table><thead><tr><th>File</th><th>Type</th><th>Spec</th><th>Stars</th><th>Output</th><th>Operator</th></tr></thead><tbody>${jobs
         .map(
           (j) =>
-            `<tr><td>${escapeHtml(j.fileName)}</td><td class="mono">${j.width}×${j.height} · ${formatDuration(j.durationSec)}</td><td class="mono">${j.totalStarsRemoved} (${j.stampsRemoved}s/${j.drawnStarsRemoved}d)</td><td class="mono">${formatBytes(j.outputBytes)} · ${formatBitrate(j.bitrateBps)}</td><td>${j.audioStatus}</td><td>${escapeHtml(j.operator)}</td></tr>`
+            `<tr><td>${escapeHtml(j.fileName)}</td><td>${j.mediaType === 'image' ? 'Image' : 'Video'}</td><td class="mono">${j.width}×${j.height}${j.mediaType === 'image' ? '' : ` · ${formatDuration(j.durationSec)}`}</td><td class="mono">${j.totalStarsRemoved} (${j.stampsRemoved}s/${j.drawnStarsRemoved}d)</td><td class="mono">${formatBytes(j.outputBytes)}${j.mediaType === 'image' ? ` · ${escapeHtml(j.codec.toUpperCase())}` : ` · ${formatBitrate(j.bitrateBps)}`}</td><td>${escapeHtml(j.operator)}</td></tr>`
         )
         .join('')}</tbody></table>`
     : ''
@@ -679,13 +681,17 @@ ${
                             {j.fileName}
                           </td>
                           <td className="py-2 px-2 font-mono text-[var(--text-muted)] tabular-nums">
-                            {j.width}×{j.height} · {formatDuration(j.durationSec)}
+                            {j.mediaType === 'image'
+                              ? `Image · ${j.width}×${j.height}`
+                              : `Video · ${j.width}×${j.height} · ${formatDuration(j.durationSec)}`}
                           </td>
                           <td className="py-2 px-2 font-mono text-[var(--text-primary)] tabular-nums">
                             {j.totalStarsRemoved} ({j.stampsRemoved}s/{j.drawnStarsRemoved}d)
                           </td>
                           <td className="py-2 px-2 font-mono text-[var(--text-secondary)] tabular-nums">
-                            {formatBytes(j.outputBytes)} · {formatBitrate(j.bitrateBps)}
+                            {j.mediaType === 'image'
+                              ? `${formatBytes(j.outputBytes)} · ${(j.codec || 'png').toUpperCase()}`
+                              : `${formatBytes(j.outputBytes)} · ${formatBitrate(j.bitrateBps)}`}
                           </td>
                           <td className="py-2 pl-2 text-[var(--text-secondary)]">{j.operator}</td>
                         </tr>

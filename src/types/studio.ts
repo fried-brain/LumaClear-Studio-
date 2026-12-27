@@ -34,8 +34,18 @@ export type JobStatus =
 
 export type AudioStatus = 'kept' | 'lost' | 'muted' | 'none';
 
+export type MediaType = 'video' | 'image';
+export type ImageExportFormat = 'original' | 'png' | 'jpeg' | 'webp';
+
+export interface ImageTapEntry {
+  id: string;
+  cx: number;
+  cy: number;
+}
+
 export interface VideoJobRecord {
   id: string;
+  mediaType?: MediaType; // defaults to 'video' for older stored records
   fileName: string;
   outputName: string;
   width: number;
@@ -49,6 +59,8 @@ export interface VideoJobRecord {
   bitrateBps: number;
   audioStatus: AudioStatus;
   presetId: ExportPresetId;
+  imageFormat?: ImageExportFormat;
+  manualTaps?: number;
   stampsRemoved: number;
   drawnStarsRemoved: number;
   totalStarsRemoved: number;
@@ -127,6 +139,8 @@ export interface StudioPreferences {
   defaultPreset: ExportPresetId;
   customPreset: ExportPresetConfig;
   maxHeight: number | null;
+  imageExportFormat: ImageExportFormat;
+  imageQuality: number; // 60-100 for JPEG/WebP
   autoReveal: boolean;
   workerThreads: number;
   reduceMotion: boolean;

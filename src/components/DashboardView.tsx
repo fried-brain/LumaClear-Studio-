@@ -70,6 +70,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenStudio,
 }) => {
   const [range, setRange] = useState<DateRange>('30d');
+  const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'image'>('all');
   const [starFilter, setStarFilter] = useState<StarFilter>('all');
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
@@ -98,6 +99,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const q = query.trim().toLowerCase();
 
     return jobs.filter((job) => {
+      const mType = job.mediaType || 'video';
+      if (mediaFilter !== 'all' && mType !== mediaFilter) return false;
       if (maxAge !== null) {
         const ts = new Date(job.createdAt).getTime();
         if (!Number.isNaN(ts) && now - ts > maxAge) return false;
@@ -105,12 +108,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       if (starFilter === 'stamp' && job.stampsRemoved <= 0) return false;
       if (starFilter === 'drawn' && job.drawnStarsRemoved <= 0) return false;
       if (q) {
-        const hay = `${job.fileName} ${job.operator} ${job.presetId} ${job.codec}`.toLowerCase();
+        const hay = `${job.fileName} ${job.operator} ${job.presetId} ${job.codec} ${mType}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [jobs, range, starFilter, query]);
+  }, [jobs, range, mediaFilter, starFilter, query]);
 
   const sortedJobs = useMemo(() => {
     const list = [...filteredJobs];
@@ -241,6 +244,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {jobs.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+            role="tablist"
+            aria-label="Media type filter"
+          >
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'video', label: 'Videos' },
+                { id: 'image', label: 'Images' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={mediaFilter === opt.id}
+                onClick={() => setMediaFilter(opt.id)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap shrink-0 ${
+                  mediaFilter === opt.id
+                    ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           <div
             className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
             role="tablist"
@@ -654,7 +686,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onClick={() => toggleSort('fileName')}
                       className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
                     >
-                      Video & Format {renderSortIcon('fileName')}
+                      Media &amp; Format {renderSortIcon('fileName')}
                     </button>
                   </th>
                   <th className="py-3 px-3">Status</th>
@@ -719,9 +751,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {job.fileName}
                       </div>
                       <div className="text-xs font-mono text-[var(--text-muted)] tabular-nums mt-0.5">
-                        {job.width}×{job.height} · {Math.round(job.fps)}fps ·{' '}
-                        {formatDuration(job.durationSec)} ·{' '}
-                        {EXPORT_PRESETS[job.presetId]?.label.replace(' MP4', '') || job.presetId}
+                        {job.mediaType === 'image' ? (
+                          <>
+                            Image · {job.width}×{job.height} ·{' '}
+                            {(job.codec || 'png').toUpperCase()}
+                          </>
+                        ) : (
+                          <>
+                            Video · {job.width}×{job.height} · {Math.round(job.fps)}fps ·{' '}
+                            {formatDuration(job.durationSec)} ·{' '}
+                            {EXPORT_PRESETS[job.presetId]?.label.replace(' MP4', '') || job.presetId}
+                          </>
+                        )}
                       </div>
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
@@ -778,7 +819,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {formatBytes(job.outputBytes)}
                       </div>
                       <div className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums uppercase">
-                        {job.codec} · {formatBitrate(job.bitrateBps)}
+                        {job.mediaType === 'image'
+                          ? job.codec
+                          : `${job.codec} · ${formatBitrate(job.bitrateBps)}`}
                       </div>
                     </td>
                     <td className="py-3 px-3 font-mono text-xs text-[var(--text-secondary)] tabular-nums whitespace-nowrap">

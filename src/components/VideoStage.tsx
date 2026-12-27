@@ -19,6 +19,7 @@ import { TapHint } from '../lib/videoProcessor';
 
 export interface ActiveStageItem {
   job: VideoJobRecord;
+  mediaType?: 'video' | 'image';
   file: File;
   width: number;
   height: number;
@@ -38,6 +39,7 @@ export interface ActiveStageItem {
   times: number[];
   revealNonce: number;
   outputBlob: Blob | null;
+  manualTapCount?: number;
 }
 
 interface VideoStageProps {

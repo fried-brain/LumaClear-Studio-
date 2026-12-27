@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   Film,
+  Image as ImageIcon,
   RotateCcw,
   Trash2,
   Upload,
@@ -12,12 +13,15 @@ import {
 import {
   ExportPresetConfig,
   ExportPresetId,
+  ImageExportFormat,
   VideoJobRecord,
 } from '../types/studio';
 import { formatBytes, formatDuration } from '../lib/defaults';
 import { isInAppBrowser, isWebCodecsSupported, TapHint } from '../lib/videoProcessor';
 import { ActiveStageItem, VideoStage } from './VideoStage';
+import { ImageStage } from './ImageStage';
 import { ExportPresetPanel } from './ExportPresetPanel';
+import { ImageExportPanel } from './ImageExportPanel';
 
 interface StudioViewProps {
   queue: ActiveStageItem[];
@@ -25,12 +29,16 @@ interface StudioViewProps {
   activePresetId: ExportPresetId;
   customPreset: ExportPresetConfig;
   maxHeight: number | null;
+  imageFormat: ImageExportFormat;
+  imageQuality: number;
   reduceMotion: boolean;
   recentJobs: VideoJobRecord[];
   zipping: boolean;
   onSelectPreset: (id: ExportPresetId) => void;
   onUpdateCustom: (patch: Partial<ExportPresetConfig>) => void;
   onChangeMaxHeight: (maxHeight: number | null) => void;
+  onChangeImageFormat: (format: ImageExportFormat) => void;
+  onChangeImageQuality: (quality: number) => void;
   onFilesAdded: (files: File[]) => void;
   onSelectItem: (id: string) => void;
   onRemoveItem: (id: string) => void;
@@ -40,6 +48,9 @@ interface StudioViewProps {
   onSaveItem: (id: string) => void;
   onReplayReveal: (id: string) => void;
   onManualTap: (id: string, hint: TapHint) => void;
+  onImageTap: (id: string, pt: { cx: number; cy: number }) => void;
+  onUndoImageTap: (id: string) => void;
+  onClearImageTaps: (id: string) => void;
   onReExportPreset: (id: string) => void;
   onLoadSamples: () => void;
 }
@@ -50,12 +61,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
   activePresetId,
   customPreset,
   maxHeight,
+  imageFormat,
+  imageQuality,
   reduceMotion,
   recentJobs,
   zipping,
   onSelectPreset,
   onUpdateCustom,
   onChangeMaxHeight,
+  onChangeImageFormat,
+  onChangeImageQuality,
   onFilesAdded,
   onSelectItem,
   onRemoveItem,
@@ -65,19 +80,31 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onSaveItem,
   onReplayReveal,
   onManualTap,
+  onImageTap,
+  onUndoImageTap,
+  onClearImageTaps,
   onReExportPreset,
   onLoadSamples,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
+  const [presetTab, setPresetTab] = useState<'video' | 'image'>('video');
 
-  const canWork = isWebCodecsSupported();
+  const canWorkVideo = isWebCodecsSupported();
   const inApp = isInAppBrowser();
   const selectedItem =
     queue.find((q) => q.job.id === selectedId) || queue[0] || null;
+  const isSelectedImage = selectedItem?.mediaType === 'image';
+  const showImagePanel = selectedItem ? isSelectedImage : presetTab === 'image';
 
   const doneCount = recentJobs.filter((j) => j.status === 'done').length;
+  const videoDoneCount = recentJobs.filter(
+    (j) => j.status === 'done' && (j.mediaType || 'video') === 'video'
+  ).length;
+  const imageDoneCount = recentJobs.filter(
+    (j) => j.status === 'done' && j.mediaType === 'image'
+  ).length;
   const totalStars = recentJobs.reduce((acc, j) => acc + j.totalStarsRemoved, 0);
   const totalSavedBytes = recentJobs.reduce((acc, j) => acc + j.outputBytes, 0);
   const avgProcSec =
@@ -114,12 +141,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
             className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]"
             style={{ textWrap: 'balance' }}
           >
-            Remove every Gemini star from videos
+            Remove Gemini stars from videos &amp; images
           </h1>
           <p className="mt-1.5 text-sm text-[var(--text-secondary)] max-w-2xl">
-            Detects and erases both static corner stamps and moving drawn stars
-            directly on your device. Audio is preserved and clean files export as
-            MP4 with your chosen preset and resolution.
+            Detects and erases static corner watermarks and moving drawn stars
+            directly on your device. Export clean MP4 videos or lossless PNG,
+            JPEG, and WebP images.
           </p>
         </div>
         <div className="text-xs font-mono text-[var(--text-muted)] shrink-0">
@@ -135,22 +162,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <strong className="font-semibold">Open this page in Chrome first.</strong>{' '}
             <span className="text-[var(--text-secondary)]">
               In-app browsers from Instagram or Facebook often cannot save exported
-              MP4 files.
+              files.
             </span>
           </div>
         </div>
       )}
 
-      {!canWork && (
-        <div className="rounded-xl border border-[var(--status-err)]/40 bg-[var(--status-err)]/10 p-4 flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 text-[var(--status-err)] shrink-0 mt-0.5" />
+      {!canWorkVideo && (
+        <div className="rounded-xl border border-[var(--status-warn)]/40 bg-[var(--status-warn)]/10 p-4 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-[var(--status-warn)] shrink-0 mt-0.5" />
           <div className="text-sm text-[var(--text-primary)]">
             <strong className="font-semibold">
-              This browser does not support WebCodecs video encoding.
+              Video MP4 encoding is unavailable in this browser.
             </strong>{' '}
             <span className="text-[var(--text-secondary)]">
-              Open LumaClear Studio in desktop Chrome or Edge to process videos.
-              All dashboard, team, integration, and reporting tools remain active.
+              Still-image star removal, previews, and exports work normally here.
+              Open desktop Chrome or Edge for video MP4 exports.
             </span>
           </div>
         </div>
@@ -159,10 +186,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
       {/* Session KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Videos Processed</div>
+          <div className="text-xs text-[var(--text-muted)]">Media Processed</div>
           <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
             {doneCount}
           </div>
+          {doneCount > 0 && (
+            <div className="mt-0.5 text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+              {videoDoneCount} video{videoDoneCount === 1 ? '' : 's'} · {imageDoneCount} image{imageDoneCount === 1 ? '' : 's'}
+            </div>
+          )}
         </div>
         <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
           <div className="text-xs text-[var(--text-muted)]">Stars Removed</div>
@@ -177,23 +209,72 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
         </div>
         <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Total MP4 Output</div>
+          <div className="text-xs text-[var(--text-muted)]">Total Output</div>
           <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
             {formatBytes(totalSavedBytes)}
           </div>
         </div>
       </div>
 
-      {/* Export Presets */}
-      <ExportPresetPanel
-        activePresetId={activePresetId}
-        customPreset={customPreset}
-        maxHeight={maxHeight}
-        onSelectPreset={onSelectPreset}
-        onUpdateCustom={onUpdateCustom}
-        onChangeMaxHeight={onChangeMaxHeight}
-        compact={queue.length > 0}
-      />
+      {/* Context-aware Export Controls */}
+      <div className="space-y-3">
+        {!selectedItem && (
+          <div
+            className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+            role="tablist"
+            aria-label="Export settings type"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={presetTab === 'video'}
+              onClick={() => setPresetTab('video')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition whitespace-nowrap ${
+                presetTab === 'video'
+                  ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Film className="h-3.5 w-3.5" />
+              Video MP4 Presets
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={presetTab === 'image'}
+              onClick={() => setPresetTab('image')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition whitespace-nowrap ${
+                presetTab === 'image'
+                  ? 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              Image Formats
+            </button>
+          </div>
+        )}
+
+        {showImagePanel ? (
+          <ImageExportPanel
+            format={imageFormat}
+            quality={imageQuality}
+            onChangeFormat={onChangeImageFormat}
+            onChangeQuality={onChangeImageQuality}
+            compact={queue.length > 0}
+          />
+        ) : (
+          <ExportPresetPanel
+            activePresetId={activePresetId}
+            customPreset={customPreset}
+            maxHeight={maxHeight}
+            onSelectPreset={onSelectPreset}
+            onUpdateCustom={onUpdateCustom}
+            onChangeMaxHeight={onChangeMaxHeight}
+            compact={queue.length > 0}
+          />
+        )}
+      </div>
 
       {/* Active Workspace: Drop Zone + Stage + Queue */}
       <div
@@ -202,18 +283,30 @@ export const StudioView: React.FC<StudioViewProps> = ({
         } items-start`}
       >
         <div className="space-y-4 min-w-0">
-          {selectedItem && (
-            <VideoStage
-              item={selectedItem}
-              reduceMotion={reduceMotion}
-              isMuted={isMuted}
-              onToggleMute={() => setIsMuted((m) => !m)}
-              onSaveMp4={() => onSaveItem(selectedItem.job.id)}
-              onReplayReveal={() => onReplayReveal(selectedItem.job.id)}
-              onManualTap={(hint) => onManualTap(selectedItem.job.id, hint)}
-              onReExportPreset={() => onReExportPreset(selectedItem.job.id)}
-            />
-          )}
+          {selectedItem &&
+            (isSelectedImage ? (
+              <ImageStage
+                item={selectedItem}
+                reduceMotion={reduceMotion}
+                onSaveImage={() => onSaveItem(selectedItem.job.id)}
+                onReplayReveal={() => onReplayReveal(selectedItem.job.id)}
+                onImageTap={(pt) => onImageTap(selectedItem.job.id, pt)}
+                onUndoTap={() => onUndoImageTap(selectedItem.job.id)}
+                onClearTaps={() => onClearImageTaps(selectedItem.job.id)}
+                onReExportFormat={() => onReExportPreset(selectedItem.job.id)}
+              />
+            ) : (
+              <VideoStage
+                item={selectedItem}
+                reduceMotion={reduceMotion}
+                isMuted={isMuted}
+                onToggleMute={() => setIsMuted((m) => !m)}
+                onSaveMp4={() => onSaveItem(selectedItem.job.id)}
+                onReplayReveal={() => onReplayReveal(selectedItem.job.id)}
+                onManualTap={(hint) => onManualTap(selectedItem.job.id, hint)}
+                onReExportPreset={() => onReExportPreset(selectedItem.job.id)}
+              />
+            ))}
 
           {/* Drop Zone */}
           <label
@@ -241,7 +334,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <input
               ref={inputRef}
               type="file"
-              accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm"
+              accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp,.mp4,.mov,.m4v,.webm,.png,.jpg,.jpeg,.webp"
               multiple
               onChange={handleFileChange}
               className="sr-only"
@@ -251,11 +344,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
             <span className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
               {queue.length > 0
-                ? 'Drop more videos to queue'
-                : 'Add your video here'}
+                ? 'Drop more videos or images to queue'
+                : 'Add videos or images here'}
             </span>
             <span className="mt-1 text-sm text-[var(--text-secondary)]">
-              Tap to choose or drag and drop · MP4, MOV, M4V, WebM · Single or batch
+              Tap to choose or drag and drop · MP4, MOV, M4V, WebM, PNG, JPEG, WebP · Single or mixed batch
             </span>
           </label>
         </div>
@@ -308,6 +401,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <ul className="divide-y divide-[var(--border-hairline)] max-h-[600px] overflow-y-auto">
               {queue.map((q) => {
                 const isSelected = q.job.id === selectedItem?.job.id;
+                const isImg = q.mediaType === 'image';
                 const pct = Math.round(q.progress * 100);
                 const isError = q.job.status === 'error' && !q.busy;
                 return (
@@ -325,7 +419,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       className="w-full text-left"
                     >
                       <div className="flex items-start gap-2.5">
-                        <Film className="h-4 w-4 text-[var(--text-muted)] shrink-0 mt-0.5" />
+                        {isImg ? (
+                          <ImageIcon className="h-4 w-4 text-[var(--accent-amber)] shrink-0 mt-0.5" />
+                        ) : (
+                          <Film className="h-4 w-4 text-[var(--text-muted)] shrink-0 mt-0.5" />
+                        )}
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-medium text-[var(--text-primary)] truncate">
                             {q.job.fileName}
@@ -337,7 +435,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                               ? `${q.width}×${q.height}`
                               : 'Reading'}
                             {' · '}
-                            {formatDuration(q.job.durationSec)}
+                            {isImg
+                              ? (q.job.codec || 'IMG').toUpperCase()
+                              : formatDuration(q.job.durationSec)}
                             {' · '}
                             {q.done
                               ? `${q.job.totalStarsRemoved} removed`
@@ -383,7 +483,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--accent-amber)] hover:bg-[var(--bg-canvas)] transition"
                         >
                           <Download className="h-3.5 w-3.5" />
-                          <span>Save MP4</span>
+                          <span>{isImg ? `Save ${(q.job.codec || 'IMG').toUpperCase()}` : 'Save MP4'}</span>
                         </button>
                       )}
                       {!q.busy && (
@@ -409,7 +509,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
-            Use on videos you created. If AI generated a clip, disclose it when
+            Use on media you created. If AI generated a clip or image, disclose it when
             publishing. The hidden SynthID mark is untouched.
           </span>
           {recentJobs.length === 0 && (

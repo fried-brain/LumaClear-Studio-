@@ -63,11 +63,24 @@ export const TRIGGER_LABELS: Record<TriggerEventId, string> = {
   'report.generated': 'Report generated',
 };
 
+export const IMAGE_FORMAT_OPTIONS: Array<{
+  id: 'original' | 'png' | 'jpeg' | 'webp';
+  label: string;
+  description: string;
+}> = [
+  { id: 'original', label: 'Match Original', description: 'Exports using the source file format.' },
+  { id: 'png', label: 'PNG Lossless', description: 'Bit-exact output with transparency kept.' },
+  { id: 'jpeg', label: 'JPEG', description: 'Compact photo format for sharing.' },
+  { id: 'webp', label: 'WebP', description: 'Modern web format with small size.' },
+];
+
 export const DEFAULT_PREFERENCES: StudioPreferences = {
   theme: 'dark',
   defaultPreset: 'source',
   customPreset: { ...EXPORT_PRESETS.custom },
   maxHeight: null,
+  imageExportFormat: 'original',
+  imageQuality: 92,
   autoReveal: true,
   workerThreads: Math.max(1, Math.min(6, (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4) - 1)),
   reduceMotion: false,

@@ -18,6 +18,8 @@ import {
 import {
   ExportPresetConfig,
   ExportPresetId,
+  ImageExportFormat,
+  ImageTapEntry,
   IntegrationConfig,
   NavView,
   ReportSchedule,
@@ -49,6 +51,14 @@ import {
   VideoSession,
   writeCleanMp4,
 } from './lib/videoProcessor';
+import {
+  encodeImageBlob,
+  imageOutputNameFor,
+  ImageSession,
+  isImageFile,
+  openImageSession,
+  renderCleanImage,
+} from './lib/imageProcessor';
 import { ActiveStageItem } from './components/VideoStage';
 import { StudioView } from './components/StudioView';
 import { DashboardView } from './components/DashboardView';
@@ -67,6 +77,12 @@ interface CachedSession {
   drawn: number;
 }
 
+interface CachedImageSession {
+  session: ImageSession;
+  taps: ImageTapEntry[];
+  cleanCanvas: HTMLCanvasElement | null;
+}
+
 const NAV_ITEMS: Array<{
   id: NavView;
   label: string;
@@ -81,10 +97,12 @@ const NAV_ITEMS: Array<{
 ];
 
 const FRIENDLY_ERROR: Record<string, string> = {
-  engine_missing: 'Video engine scripts did not load. Refresh the page and try again.',
+  engine_missing: 'Processing engine scripts did not load. Refresh the page and try again.',
   novideo: 'That file does not appear to contain a playable video track.',
   codec: 'This browser cannot decode that video codec. Try an H.264 MP4 clip.',
   enc: 'This browser cannot encode MP4 at this resolution and bitrate. Try a smaller clip or Compact preset.',
+  img_decode: 'This browser could not decode that image file. Try a standard PNG, JPEG, or WebP.',
+  img_encode: 'This browser could not export the cleaned image in the selected format. Try PNG instead.',
 };
 
 function isVideoFile(file: File): boolean {
@@ -118,6 +136,7 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const sessionsRef = useRef<Map<string, CachedSession>>(new Map());
+  const imageSessionsRef = useRef<Map<string, CachedImageSession>>(new Map());
   const lineRef = useRef<Promise<void>>(Promise.resolve());
   const headerFileInputRef = useRef<HTMLInputElement>(null);
   const queueRef = useRef<ActiveStageItem[]>([]);
@@ -470,6 +489,190 @@ export default function App() {
     [notify, patchQueueItem, resolvePresetConfig, upsertJobRecord]
   );
 
+  const processImageJob = useCallback(
+    async (id: string, nextTaps: ImageTapEntry[] | null, reEncodeOnly: boolean) => {
+      const item = queueRef.current.find((q) => q.job.id === id);
+      if (!item) return;
+
+      const started = performance.now();
+      const currentPrefs = prefsRef.current;
+      const format = currentPrefs.imageExportFormat;
+      const quality = currentPrefs.imageQuality;
+
+      patchQueueItem(id, (q) => ({
+        ...q,
+        busy: true,
+        progress: reEncodeOnly ? 0.72 : 0.12,
+        statusTone: 'neutral',
+        statusText: reEncodeOnly
+          ? `Re-exporting image (${format === 'original' ? 'original format' : format.toUpperCase()})…`
+          : nextTaps && nextTaps.length > 0
+          ? 'Applying manual star removal…'
+          : 'Scanning image for Gemini stars…',
+      }));
+
+      try {
+        const cached = imageSessionsRef.current.get(id);
+        const isInitial = !cached;
+        let session: ImageSession;
+
+        if (!cached) {
+          session = await openImageSession(item.file);
+          patchQueueItem(id, (q) => ({
+            ...q,
+            width: session.width,
+            height: session.height,
+            progress: 0.48,
+            job: {
+              ...q.job,
+              width: session.width,
+              height: session.height,
+            },
+          }));
+        } else {
+          session = cached.session;
+        }
+
+        const taps = nextTaps !== null ? nextTaps : cached?.taps || [];
+        let cleanCanvas: HTMLCanvasElement;
+        let autoCount = session.autoMarks.length;
+        let manualCount = taps.length;
+        let views = item.views;
+        let viewSpot = item.view;
+
+        if (reEncodeOnly && cached?.cleanCanvas) {
+          cleanCanvas = cached.cleanCanvas;
+        } else {
+          const rendered = renderCleanImage(session, taps);
+          cleanCanvas = rendered.canvas;
+          autoCount = rendered.autoCount;
+          manualCount = rendered.manualCount;
+          views = rendered.views;
+          viewSpot = rendered.view;
+        }
+
+        imageSessionsRef.current.set(id, {
+          session,
+          taps,
+          cleanCanvas,
+        });
+
+        patchQueueItem(id, (q) => ({
+          ...q,
+          progress: 0.82,
+          statusText: `Encoding ${format === 'original' ? 'cleaned image' : format.toUpperCase()}…`,
+        }));
+
+        const encoded = await encodeImageBlob(
+          cleanCanvas,
+          session.sourceMime,
+          format,
+          quality
+        );
+        const outputName = imageOutputNameFor(
+          item.file.name,
+          format,
+          session.sourceMime
+        );
+        const totalStars = autoCount + manualCount;
+        const elapsedMs = Math.round(performance.now() - started);
+        const wasAlreadyDone = item.done;
+
+        const nextRecord: VideoJobRecord = {
+          ...item.job,
+          mediaType: 'image',
+          outputName,
+          width: session.width,
+          height: session.height,
+          fps: 0,
+          durationSec: 0,
+          frameCount: 1,
+          outputBytes: encoded.blob.size,
+          codec: encoded.codecLabel,
+          bitrateBps: 0,
+          audioStatus: 'none',
+          presetId: presetIdRef.current,
+          imageFormat: format,
+          manualTaps: manualCount,
+          stampsRemoved: autoCount,
+          drawnStarsRemoved: manualCount,
+          totalStarsRemoved: totalStars,
+          processingMs: elapsedMs,
+          status: 'done',
+          operator: currentPrefs.activeOperator,
+          createdAt: item.job.createdAt || new Date().toISOString(),
+        };
+
+        const newAfterUrl = URL.createObjectURL(encoded.blob);
+        const fmtUpper = encoded.codecLabel.toUpperCase();
+        const statusText =
+          totalStars === 0
+            ? 'No Gemini star found automatically. Turn on Tap Star and click directly on a star to remove it.'
+            : reEncodeOnly
+            ? `Re-exported ${outputName} (${fmtUpper}) · Ready to save.`
+            : `Removed ${totalStars} ${totalStars === 1 ? 'star' : 'stars'} (${autoCount} auto · ${manualCount} tap) · Ready to save.`;
+
+        patchQueueItem(id, (q) => {
+          if (q.afterUrl) URL.revokeObjectURL(q.afterUrl);
+          return {
+            ...q,
+            mediaType: 'image',
+            busy: false,
+            done: true,
+            pickMode: totalStars === 0,
+            progress: 1,
+            width: session.width,
+            height: session.height,
+            beforeCanvas: session.originalCanvas,
+            afterCanvas: cleanCanvas,
+            views,
+            view: viewSpot,
+            manualTapCount: manualCount,
+            afterUrl: newAfterUrl,
+            outputBlob: encoded.blob,
+            revealNonce:
+              isInitial && totalStars > 0 && currentPrefs.autoReveal
+                ? q.revealNonce + 1
+                : q.revealNonce,
+            statusTone: totalStars === 0 ? 'warn' : 'ok',
+            statusText,
+            job: nextRecord,
+          };
+        });
+
+        upsertJobRecord(nextRecord, !wasAlreadyDone);
+
+        if (reEncodeOnly) {
+          notify(`Re-exported ${outputName} (${fmtUpper}).`, 'ok');
+        } else if (isInitial) {
+          notify(
+            totalStars > 0
+              ? `Finished cleaning ${item.job.fileName}.`
+              : `No star detected automatically in ${item.job.fileName}. Tap any star to remove it.`,
+            totalStars > 0 ? 'ok' : 'warn'
+          );
+        }
+      } catch (err) {
+        const code = err instanceof Error ? err.message : '';
+        const friendly =
+          FRIENDLY_ERROR[code] ||
+          (err instanceof Error && err.message
+            ? `Could not process this image: ${err.message}`
+            : 'Something went wrong while processing this image.');
+        patchQueueItem(id, (q) => ({
+          ...q,
+          busy: false,
+          progress: 0,
+          statusTone: 'warn',
+          statusText: friendly,
+          job: { ...q.job, status: 'error', errorMessage: friendly },
+        }));
+        notify(friendly, 'err');
+      }
+    },
+    [notify, patchQueueItem, upsertJobRecord]
+  );
+
   const enqueueJob = useCallback(
     (id: string, tap: TapHint | null = null, reusePlanPreset = false) => {
       lineRef.current = lineRef.current
@@ -479,31 +682,46 @@ export default function App() {
     [processJob]
   );
 
+  const enqueueImageJob = useCallback(
+    (id: string, nextTaps: ImageTapEntry[] | null = null, reEncodeOnly = false) => {
+      lineRef.current = lineRef.current
+        .catch(() => {})
+        .then(() => processImageJob(id, nextTaps, reEncodeOnly));
+    },
+    [processImageJob]
+  );
+
   const handleFilesAdded = useCallback(
     (files: File[]) => {
-      const valid = files.filter(isVideoFile);
+      const valid = files.filter((f) => isVideoFile(f) || isImageFile(f));
       if (!valid.length) {
-        notify('Please choose MP4, MOV, M4V, or WebM video files.', 'warn');
+        notify('Please choose MP4, MOV, M4V, WebM, PNG, JPEG, or WebP files.', 'warn');
         return;
       }
 
       const newItems: ActiveStageItem[] = valid.map((file) => {
+        const isImg = isImageFile(file);
         const id = `job-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const job: VideoJobRecord = {
           id,
+          mediaType: isImg ? 'image' : 'video',
           fileName: file.name,
-          outputName: outputNameFor(file.name),
+          outputName: isImg
+            ? imageOutputNameFor(file.name, prefsRef.current.imageExportFormat, file.type)
+            : outputNameFor(file.name),
           width: 0,
           height: 0,
           fps: 0,
           durationSec: 0,
-          frameCount: 0,
+          frameCount: isImg ? 1 : 0,
           inputBytes: file.size,
           outputBytes: 0,
-          codec: 'avc',
+          codec: isImg ? 'png' : 'avc',
           bitrateBps: 0,
           audioStatus: 'none',
           presetId: presetIdRef.current,
+          imageFormat: isImg ? prefsRef.current.imageExportFormat : undefined,
+          manualTaps: isImg ? 0 : undefined,
           stampsRemoved: 0,
           drawnStarsRemoved: 0,
           totalStarsRemoved: 0,
@@ -513,6 +731,7 @@ export default function App() {
           createdAt: new Date().toISOString(),
         };
         return {
+          mediaType: isImg ? 'image' : 'video',
           job,
           file,
           width: 0,
@@ -524,6 +743,7 @@ export default function App() {
           pickMode: false,
           done: false,
           hasSound: false,
+          manualTapCount: 0,
           beforeUrl: URL.createObjectURL(file),
           afterUrl: null,
           beforeCanvas: null,
@@ -539,9 +759,15 @@ export default function App() {
       setQueue((prev) => [...newItems, ...prev]);
       setSelectedId(newItems[0].job.id);
       setView('studio');
-      newItems.forEach((it) => enqueueJob(it.job.id));
+      newItems.forEach((it) => {
+        if (it.mediaType === 'image') {
+          enqueueImageJob(it.job.id, [], false);
+        } else {
+          enqueueJob(it.job.id);
+        }
+      });
     },
-    [enqueueJob, notify]
+    [enqueueImageJob, enqueueJob, notify]
   );
 
   const handleRemoveItem = useCallback((id: string) => {
@@ -556,6 +782,7 @@ export default function App() {
       return next;
     });
     sessionsRef.current.delete(id);
+    imageSessionsRef.current.delete(id);
   }, []);
 
   const handleSaveItem = useCallback(
@@ -584,17 +811,65 @@ export default function App() {
     [enqueueJob]
   );
 
+  const handleImageTap = useCallback(
+    (id: string, pt: { cx: number; cy: number }) => {
+      const item = queueRef.current.find((q) => q.job.id === id);
+      if (!item || item.busy || item.mediaType !== 'image') return;
+      const existing = imageSessionsRef.current.get(id)?.taps || [];
+      const nextTaps: ImageTapEntry[] = [
+        ...existing,
+        {
+          id: `tap-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          cx: pt.cx,
+          cy: pt.cy,
+        },
+      ];
+      enqueueImageJob(id, nextTaps, false);
+    },
+    [enqueueImageJob]
+  );
+
+  const handleUndoImageTap = useCallback(
+    (id: string) => {
+      const item = queueRef.current.find((q) => q.job.id === id);
+      if (!item || item.busy || item.mediaType !== 'image') return;
+      const existing = imageSessionsRef.current.get(id)?.taps || [];
+      if (!existing.length) return;
+      enqueueImageJob(id, existing.slice(0, -1), false);
+    },
+    [enqueueImageJob]
+  );
+
+  const handleClearImageTaps = useCallback(
+    (id: string) => {
+      const item = queueRef.current.find((q) => q.job.id === id);
+      if (!item || item.busy || item.mediaType !== 'image') return;
+      const existing = imageSessionsRef.current.get(id)?.taps || [];
+      if (!existing.length) return;
+      enqueueImageJob(id, [], false);
+    },
+    [enqueueImageJob]
+  );
+
   const handleReExportPreset = useCallback(
     (id: string) => {
       const item = queueRef.current.find((q) => q.job.id === id);
       if (!item || item.busy) return;
+      if (item.mediaType === 'image') {
+        if (!imageSessionsRef.current.has(id)) {
+          enqueueImageJob(id, [], false);
+          return;
+        }
+        enqueueImageJob(id, null, true);
+        return;
+      }
       if (!sessionsRef.current.has(id)) {
         enqueueJob(id, null, false);
         return;
       }
       enqueueJob(id, null, true);
     },
-    [enqueueJob]
+    [enqueueImageJob, enqueueJob]
   );
 
   const handleRetryItem = useCallback(
@@ -608,9 +883,13 @@ export default function App() {
         statusText: 'Waiting in queue…',
         job: { ...q.job, status: 'queued', errorMessage: undefined },
       }));
-      enqueueJob(id, null, false);
+      if (item.mediaType === 'image') {
+        enqueueImageJob(id, [], false);
+      } else {
+        enqueueJob(id, null, false);
+      }
     },
-    [enqueueJob, patchQueueItem]
+    [enqueueImageJob, enqueueJob, patchQueueItem]
   );
 
   const handleClearCompleted = useCallback(() => {
@@ -621,6 +900,7 @@ export default function App() {
           if (q.beforeUrl) URL.revokeObjectURL(q.beforeUrl);
           if (q.afterUrl) URL.revokeObjectURL(q.afterUrl);
           sessionsRef.current.delete(q.job.id);
+          imageSessionsRef.current.delete(q.job.id);
         } else {
           keep.push(q);
         }
@@ -630,7 +910,7 @@ export default function App() {
       );
       return keep;
     });
-    notify('Cleared finished clips from the session queue.', 'info');
+    notify('Cleared finished items from the session queue.', 'info');
   }, [notify]);
 
   const handleDownloadAllZip = useCallback(async () => {
@@ -642,10 +922,13 @@ export default function App() {
         ready.map((q) => ({ name: q.job.outputName, blob: q.outputBlob! }))
       );
       const stamp = new Date().toISOString().slice(0, 10);
-      downloadBlob(zipBlob, `lumaclear-clean-mp4s-${stamp}.zip`);
-      notify(`Downloaded ZIP with ${ready.length} cleaned ${ready.length === 1 ? 'video' : 'videos'}.`, 'ok');
+      downloadBlob(zipBlob, `lumaclear-clean-media-${stamp}.zip`);
+      notify(
+        `Downloaded ZIP with ${ready.length} cleaned ${ready.length === 1 ? 'file' : 'files'}.`,
+        'ok'
+      );
     } catch {
-      notify('Could not create ZIP archive. Save clips individually instead.', 'err');
+      notify('Could not create ZIP archive. Save files individually instead.', 'err');
     } finally {
       setZipping(false);
     }
@@ -662,6 +945,14 @@ export default function App() {
 
   const handleChangeMaxHeight = useCallback((maxHeight: number | null) => {
     setPrefs((p) => ({ ...p, maxHeight }));
+  }, []);
+
+  const handleChangeImageFormat = useCallback((imageExportFormat: ImageExportFormat) => {
+    setPrefs((p) => ({ ...p, imageExportFormat }));
+  }, []);
+
+  const handleChangeImageQuality = useCallback((imageQuality: number) => {
+    setPrefs((p) => ({ ...p, imageQuality }));
   }, []);
 
   const handleLoadSamples = useCallback(() => {
@@ -818,7 +1109,7 @@ export default function App() {
             <input
               ref={headerFileInputRef}
               type="file"
-              accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm"
+              accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
               multiple
               className="sr-only"
               onChange={(e) => {
@@ -833,7 +1124,7 @@ export default function App() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-amber-fill)] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#0B0E14] hover:brightness-105 transition whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4" />
-              <span>Add Videos</span>
+              <span>Add Media</span>
             </button>
           </div>
         </header>
@@ -847,12 +1138,16 @@ export default function App() {
               activePresetId={activePresetId}
               customPreset={prefs.customPreset}
               maxHeight={prefs.maxHeight}
+              imageFormat={prefs.imageExportFormat}
+              imageQuality={prefs.imageQuality}
               reduceMotion={prefs.reduceMotion}
               recentJobs={jobs}
               zipping={zipping}
               onSelectPreset={handleSelectPreset}
               onUpdateCustom={handleUpdateCustom}
               onChangeMaxHeight={handleChangeMaxHeight}
+              onChangeImageFormat={handleChangeImageFormat}
+              onChangeImageQuality={handleChangeImageQuality}
               onFilesAdded={handleFilesAdded}
               onSelectItem={setSelectedId}
               onRemoveItem={handleRemoveItem}
@@ -862,6 +1157,9 @@ export default function App() {
               onSaveItem={handleSaveItem}
               onReplayReveal={handleReplayReveal}
               onManualTap={handleManualTap}
+              onImageTap={handleImageTap}
+              onUndoImageTap={handleUndoImageTap}
+              onClearImageTaps={handleClearImageTaps}
               onReExportPreset={handleReExportPreset}
               onLoadSamples={handleLoadSamples}
             />
