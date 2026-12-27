@@ -1,21 +1,26 @@
 import React from 'react';
-import { ImageExportFormat } from '../types/studio';
+import { ImageExportFormat, PixelScrubLevel } from '../types/studio';
 import { IMAGE_FORMAT_OPTIONS } from '../lib/defaults';
 import { Image as ImageIcon } from 'lucide-react';
+import { PixelScrubControl } from './PixelScrubControl';
 
 interface ImageExportPanelProps {
   format: ImageExportFormat;
   quality: number;
+  pixelScrubLevel: PixelScrubLevel;
   onChangeFormat: (format: ImageExportFormat) => void;
   onChangeQuality: (quality: number) => void;
+  onChangePixelScrubLevel: (level: PixelScrubLevel) => void;
   compact?: boolean;
 }
 
 export const ImageExportPanel: React.FC<ImageExportPanelProps> = ({
   format,
   quality,
+  pixelScrubLevel,
   onChangeFormat,
   onChangeQuality,
+  onChangePixelScrubLevel,
   compact = false,
 }) => {
   const showQuality = format === 'jpeg' || format === 'webp' || format === 'original';
@@ -105,6 +110,13 @@ export const ImageExportPanel: React.FC<ImageExportPanelProps> = ({
           </span>
         </div>
       )}
+
+      <PixelScrubControl
+        level={pixelScrubLevel}
+        onChange={onChangePixelScrubLevel}
+        mediaKind="image"
+        isLosslessPng={format === 'png'}
+      />
     </div>
   );
 };

@@ -15,9 +15,10 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { StarViewSpot, VideoJobRecord } from '../types/studio';
+import { PixelScrubMetrics, StarViewSpot, VideoJobRecord } from '../types/studio';
 import { formatBitrate, formatBytes, formatDuration } from '../lib/defaults';
 import { TapHint } from '../lib/videoProcessor';
+import { formatPixelScrubSummary } from '../lib/pixelScrub';
 
 export interface ActiveStageItem {
   job: VideoJobRecord;
@@ -47,6 +48,7 @@ export interface ActiveStageItem {
   footprintAiCount?: number;
   footprintSummary?: string;
   stripBusy?: boolean;
+  pixelScrub?: PixelScrubMetrics | null;
 }
 
 interface VideoStageProps {
@@ -879,9 +881,18 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             </p>
             {item.footprintSummary && (
               <p className="text-xs font-mono text-[var(--text-muted)] break-words">
-                {item.footprintSummary} · Pixel SynthID untouched
+                {item.footprintSummary}
               </p>
             )}
+            <p
+              className={`text-xs font-mono tabular-nums break-words ${
+                item.pixelScrub
+                  ? 'text-[var(--status-warn)]'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              {formatPixelScrubSummary(item.pixelScrub)}
+            </p>
           </div>
         )}
 

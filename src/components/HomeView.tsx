@@ -40,7 +40,7 @@ const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
   {
     id: 'faq-synthid',
     q: 'What happens to SynthID headers and invisible watermarks?',
-    a: 'SynthID references inside container headers and metadata (such as C2PA/JUMBF assertions, XMP tags, and text chunks) are detected and stripped losslessly. Invisible pixel-level SynthID watermarks cannot be reliably detected or removed locally in a browser and remain untouched.',
+    a: 'SynthID references inside container headers and metadata (such as C2PA/JUMBF assertions, XMP tags, and text chunks) are detected and stripped losslessly. Invisible pixel-level SynthID cannot be reliably detected or verified gone locally; Studio offers an optional best-effort pixel scrub (micro-crop, resample, subtle grain) that is always reported as unverified alongside real pixel delta/PSNR metrics.',
   },
   {
     id: 'faq-logos',
@@ -66,7 +66,7 @@ const FORMAT_MATRIX = [
     eraser: 'Yes',
     lossless: 'Yes (chunk strip)',
     c2pa: 'caBX, tEXt, iTXt, zTXt, eXIf',
-    synthid: 'Headers stripped · Pixels untouched',
+    synthid: 'Headers stripped · Optional pixel scrub',
   },
   {
     format: 'JPEG',
@@ -74,7 +74,7 @@ const FORMAT_MATRIX = [
     eraser: 'Yes',
     lossless: 'Yes (APP/COM strip)',
     c2pa: 'APP1 EXIF/XMP, APP11, APP13',
-    synthid: 'Headers stripped · Pixels untouched',
+    synthid: 'Headers stripped · Optional pixel scrub',
   },
   {
     format: 'WebP',
@@ -82,7 +82,7 @@ const FORMAT_MATRIX = [
     eraser: 'Yes',
     lossless: 'Yes (RIFF + VP8X sync)',
     c2pa: 'EXIF, XMP, C2PA, JUMB',
-    synthid: 'Headers stripped · Pixels untouched',
+    synthid: 'Headers stripped · Optional pixel scrub',
   },
   {
     format: 'MP4 / MOV',
@@ -90,7 +90,7 @@ const FORMAT_MATRIX = [
     eraser: 'Manual tap tracking',
     lossless: 'Yes (free-box pad)',
     c2pa: 'udta, meta, XMP/C2PA uuid',
-    synthid: 'Headers stripped · Pixels untouched',
+    synthid: 'Headers stripped · Optional pixel scrub',
   },
   {
     format: 'WebM',
@@ -98,7 +98,7 @@ const FORMAT_MATRIX = [
     eraser: 'Manual tap tracking',
     lossless: 'Re-export in Studio',
     c2pa: 'EBML header scan',
-    synthid: 'Scan only · Pixels untouched',
+    synthid: 'Scan only · Optional pixel scrub',
   },
 ];
 
@@ -279,7 +279,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <span aria-hidden="true">·</span>
             <span>SynthID headers stripped</span>
             <span aria-hidden="true">·</span>
-            <span>Pixel SynthID untouched</span>
+            <span>Optional pixel scrub (unverified)</span>
           </p>
         </div>
 
@@ -754,7 +754,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </p>
           </div>
           <span className="text-xs font-mono text-[var(--status-warn)] sm:whitespace-nowrap">
-            SynthID headers stripped · pixels untouched
+            Headers stripped · optional pixel scrub (unverified)
           </span>
         </div>
 
@@ -884,9 +884,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 Honest technical limits
               </h3>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                No fabricated AI scores. SynthID header tags are stripped, while
-                invisible pixel-level SynthID remains untouched. Disclose AI use
-                when publishing.
+                No fabricated AI scores. SynthID header tags are stripped losslessly;
+                Studio also includes an optional best-effort pixel scrub (always
+                unverified, with real delta/PSNR metrics). Disclose AI use when
+                publishing.
               </p>
             </div>
           </div>
@@ -963,7 +964,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <footer className="pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
         <p>
           Use on media you created. If AI generated a clip or image, disclose it
-          when publishing. SynthID header tags are stripped; invisible pixel-level SynthID stays untouched.
+          when publishing. SynthID header tags are stripped; optional pixel scrub is best-effort and unverified.
         </p>
         <p className="sm:shrink-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span>

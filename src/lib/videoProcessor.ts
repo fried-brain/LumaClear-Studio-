@@ -1,4 +1,5 @@
-import { ExportPresetConfig, StarViewSpot } from '../types/studio';
+import { ExportPresetConfig, PixelScrubLevel, PixelScrubMetrics, StarViewSpot } from '../types/studio';
+import { createVideoPixelScrubPipeline } from './pixelScrub';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -49,6 +50,7 @@ export interface EncodedResult {
   bitrate: number;
   width: number;
   height: number;
+  pixelScrubMetrics?: PixelScrubMetrics | null;
 }
 
 export interface TapHint {
@@ -525,7 +527,8 @@ export async function writeCleanMp4(
   preset: ExportPresetConfig,
   showAt: number,
   onShow: (frame: VideoFrame, isBefore: boolean) => void,
-  onProgress: (p: number) => void
+  onProgress: (p: number) => void,
+  pixelScrubLevel: PixelScrubLevel = 'off'
 ): Promise<EncodedResult> {
   const MB = window.MB;
   const { cleanFrame, even } = window.__LUMA_ENGINE__;
@@ -582,6 +585,13 @@ export async function writeCleanMp4(
       scaleCtx.imageSmoothingQuality = 'high';
     }
   }
+
+  const scrubPipeline = createVideoPixelScrubPipeline(
+    outW,
+    outH,
+    pixelScrubLevel
+  );
+  let pixelScrubMetrics: PixelScrubMetrics | null = null;
 
   const target = new MB.BufferTarget();
   const format = new MB.Mp4OutputFormat({ fastStart: preset.fastStart });
@@ -645,9 +655,24 @@ export async function writeCleanMp4(
         duration: dur || undefined,
       });
     }
-    const sample = new MB.VideoSample(encodeFrame);
+    let scrubbedFrame: VideoFrame | null = null;
+    if (scrubPipeline) {
+      const shouldMeasure = i === showAt || (pixelScrubMetrics === null && i === 0);
+      const res = scrubPipeline.processFrame(
+        encodeFrame,
+        time,
+        dur || undefined,
+        shouldMeasure,
+        i
+      );
+      scrubbedFrame = res.frame;
+      if (res.metrics) pixelScrubMetrics = res.metrics;
+    }
+    const finalFrame = scrubbedFrame || encodeFrame;
+    const sample = new MB.VideoSample(finalFrame);
     await src.add(sample);
     sample.close();
+    if (scrubbedFrame) scrubbedFrame.close();
     if (encodeFrame !== g) encodeFrame.close();
     g.close();
     onProgress((i + 1) / Math.max(1, V.n));
@@ -665,5 +690,6 @@ export async function writeCleanMp4(
     bitrate,
     width: outW,
     height: outH,
+    pixelScrubMetrics,
   };
 }

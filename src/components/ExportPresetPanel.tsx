@@ -2,18 +2,22 @@ import React from 'react';
 import {
   ExportPresetConfig,
   ExportPresetId,
+  PixelScrubLevel,
   VideoCodecPref,
 } from '../types/studio';
 import { EXPORT_PRESETS } from '../lib/defaults';
 import { SlidersHorizontal } from 'lucide-react';
+import { PixelScrubControl } from './PixelScrubControl';
 
 interface ExportPresetPanelProps {
   activePresetId: ExportPresetId;
   customPreset: ExportPresetConfig;
   maxHeight: number | null;
+  pixelScrubLevel: PixelScrubLevel;
   onSelectPreset: (id: ExportPresetId) => void;
   onUpdateCustom: (patch: Partial<ExportPresetConfig>) => void;
   onChangeMaxHeight: (maxHeight: number | null) => void;
+  onChangePixelScrubLevel: (level: PixelScrubLevel) => void;
   compact?: boolean;
 }
 
@@ -28,9 +32,11 @@ export const ExportPresetPanel: React.FC<ExportPresetPanelProps> = ({
   activePresetId,
   customPreset,
   maxHeight,
+  pixelScrubLevel,
   onSelectPreset,
   onUpdateCustom,
   onChangeMaxHeight,
+  onChangePixelScrubLevel,
   compact = false,
 }) => {
   const effective: ExportPresetConfig =
@@ -211,6 +217,12 @@ export const ExportPresetPanel: React.FC<ExportPresetPanelProps> = ({
           </div>
         </div>
       )}
+
+      <PixelScrubControl
+        level={pixelScrubLevel}
+        onChange={onChangePixelScrubLevel}
+        mediaKind="video"
+      />
     </div>
   );
 };

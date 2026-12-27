@@ -55,6 +55,22 @@ export interface ImageRegionRect {
 
 export type CleanupMode = 'full_clean' | 'lossless_strip';
 
+export type PixelScrubLevel = 'off' | 'light' | 'medium' | 'strong';
+
+export interface PixelScrubMetrics {
+  level: Exclude<PixelScrubLevel, 'off'>;
+  status: 'unverified_best_effort';
+  meanAbsDelta: number; // average per-channel absolute delta (0-255)
+  psnrDb: number; // peak signal-to-noise ratio in dB
+  changedPixelPct: number; // % of pixels modified (0-100)
+  recipe: string; // human-readable summary of transforms applied
+  cropPct: number;
+  rotationDeg: number;
+  resampleScale: number;
+  grainSigma: number;
+  sampledFrameIndex?: number; // present for video exports
+}
+
 export type FootprintCategory =
   | 'prompt'
   | 'c2pa'
@@ -136,6 +152,7 @@ export interface VideoJobRecord {
   manualRegions?: number;
   footprintsRemoved?: number;
   cleanupMode?: CleanupMode;
+  pixelScrub?: PixelScrubMetrics;
   stampsRemoved: number;
   drawnStarsRemoved: number;
   totalStarsRemoved: number;
@@ -216,6 +233,7 @@ export interface StudioPreferences {
   maxHeight: number | null;
   imageExportFormat: ImageExportFormat;
   imageQuality: number; // 60-100 for JPEG/WebP
+  pixelScrubLevel: PixelScrubLevel;
   autoReveal: boolean;
   workerThreads: number;
   reduceMotion: boolean;

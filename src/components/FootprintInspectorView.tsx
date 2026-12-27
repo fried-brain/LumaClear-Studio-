@@ -176,7 +176,8 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
       synthidSummary: {
         headerTagsDetected: displayReport.synthidHeaderCount,
         headerTagsRemaining: activeVerified ? activeVerified.synthidHeaderCount : null,
-        pixelLevelWatermark: 'Untouched (cannot be reliably detected or removed in a browser)',
+        pixelLevelWatermark:
+          'Untouched during lossless strip (optional best-effort pixel scrub available in Studio; always unverified)',
       },
       untouched: displayReport.untouchedNotices,
     };
@@ -227,7 +228,7 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
           </p>
         </div>
         <div className="text-xs font-mono text-[var(--text-muted)] shrink-0">
-          On-device scan · SynthID headers stripped · Pixels untouched
+          On-device scan · Header SynthID stripped · Lossless mode
         </div>
       </div>
 
@@ -689,9 +690,10 @@ export const FootprintInspectorView: React.FC<FootprintInspectorViewProps> = ({
                   <span>Untouched (Pixel Watermarks)</span>
                 </div>
                 <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  SynthID tags in headers and metadata are removed, but invisible
-                  pixel-level SynthID watermarks cannot be reliably detected or
-                  removed locally in a browser and remain untouched.
+                  Lossless container stripping removes SynthID header tags without
+                  re-encoding pixels. Invisible pixel-level SynthID cannot be
+                  verified locally; use Studio&apos;s optional best-effort pixel scrub
+                  if you want a signal-perturbation export pass.
                 </p>
               </div>
             </section>

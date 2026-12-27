@@ -30,6 +30,7 @@ import {
   ImageTapEntry,
   IntegrationConfig,
   NavView,
+  PixelScrubLevel,
   ReportSchedule,
   StarViewSpot,
   StudioPreferences,
@@ -72,6 +73,7 @@ import {
   sanitizeExportedImageBlob,
   stripMediaFootprints,
 } from './lib/footprintEngine';
+import { applyPixelScrubToCanvas, PIXEL_SCRUB_PRESETS } from './lib/pixelScrub';
 import { ActiveStageItem } from './components/VideoStage';
 import { HomeView } from './components/HomeView';
 import { StudioView } from './components/StudioView';
@@ -457,6 +459,7 @@ export default function App() {
         let beforeCanvas: HTMLCanvasElement | null = null;
         let afterCanvas: HTMLCanvasElement | null = null;
 
+        const scrubLevel = currentPrefs.pixelScrubLevel;
         const res = await writeCleanMp4(
           V,
           plan,
@@ -470,9 +473,13 @@ export default function App() {
             patchQueueItem(id, (q) => ({
               ...q,
               progress: 0.7 + p * 0.3,
-              statusText: `Encoding clean MP4 (${preset.label})…`,
+              statusText:
+                scrubLevel === 'off'
+                  ? `Encoding clean MP4 (${preset.label})…`
+                  : `Scrubbing (${PIXEL_SCRUB_PRESETS[scrubLevel].shortLabel}) & encoding MP4…`,
             }));
-          }
+          },
+          scrubLevel
         );
 
         const elapsedMs = Math.round(performance.now() - started);
@@ -503,6 +510,7 @@ export default function App() {
           presetId: preset.id,
           cleanupMode: 'full_clean',
           footprintsRemoved: item.footprintCount || 0,
+          pixelScrub: res.pixelScrubMetrics || undefined,
           stampsRemoved: stamps,
           drawnStarsRemoved: drawn,
           totalStarsRemoved: totalStars,
@@ -532,6 +540,7 @@ export default function App() {
             view: viewSpot,
             afterUrl: newAfterUrl,
             outputBlob: res.blob,
+            pixelScrub: res.pixelScrubMetrics || null,
             revealNonce: currentPrefs.autoReveal ? q.revealNonce + 1 : q.revealNonce,
             statusTone: res.soundLost ? 'warn' : 'ok',
             statusText: res.soundLost
@@ -543,7 +552,9 @@ export default function App() {
 
         upsertJobRecord(nextRecord, !wasAlreadyDone);
         notify(
-          reusePlanPreset
+          res.pixelScrubMetrics
+            ? `${reusePlanPreset ? 'Re-exported' : 'Exported'} ${nextRecord.outputName} · Scrub ${PIXEL_SCRUB_PRESETS[res.pixelScrubMetrics.level].shortLabel} (PSNR ${res.pixelScrubMetrics.psnrDb.toFixed(1)} dB, unverified).`
+            : reusePlanPreset
             ? `Re-exported ${nextRecord.outputName} (${preset.label}).`
             : `Finished cleaning ${item.job.fileName}.`,
           'ok'
@@ -648,14 +659,21 @@ export default function App() {
           cleanCanvas,
         });
 
+        const scrubLevel = currentPrefs.pixelScrubLevel;
         patchQueueItem(id, (q) => ({
           ...q,
-          progress: 0.82,
-          statusText: `Encoding clean ${format === 'original' ? 'image' : format.toUpperCase()}…`,
+          progress: 0.78,
+          statusText:
+            scrubLevel === 'off'
+              ? `Encoding clean ${format === 'original' ? 'image' : format.toUpperCase()}…`
+              : `Applying ${PIXEL_SCRUB_PRESETS[scrubLevel].shortLabel} pixel scrub & encoding…`,
         }));
 
+        const scrubResult = applyPixelScrubToCanvas(cleanCanvas, scrubLevel);
+        const exportCanvas = scrubResult.canvas;
+
         const encoded = await encodeImageBlob(
-          cleanCanvas,
+          exportCanvas,
           session.sourceMime,
           format,
           quality
@@ -692,6 +710,7 @@ export default function App() {
           imageFormat: format,
           cleanupMode: 'full_clean',
           footprintsRemoved: item.footprintCount || 0,
+          pixelScrub: scrubResult.metrics || undefined,
           manualTaps: manualCount,
           manualRegions: regionCount,
           stampsRemoved: autoCount,
@@ -706,11 +725,11 @@ export default function App() {
         const newAfterUrl = URL.createObjectURL(sanitizedBlob);
         const fmtUpper = encoded.codecLabel.toUpperCase();
         const statusText =
-          totalEdits === 0
+          totalEdits === 0 && !scrubResult.metrics
             ? 'No Gemini star found automatically. Use Tap Star or Erase Region to remove visible marks.'
             : reEncodeOnly
-            ? `Re-exported ${outputName} (${fmtUpper}) · Metadata stripped · Ready to save.`
-            : `Removed ${totalStars} ${totalStars === 1 ? 'star' : 'stars'} (${autoCount} auto · ${manualCount} tap)${regionCount > 0 ? ` · ${regionCount} logo ${regionCount === 1 ? 'box' : 'boxes'}` : ''} · Metadata stripped.`;
+            ? `Re-exported ${outputName} (${fmtUpper}) · Metadata stripped${scrubResult.metrics ? ` · Scrub ${PIXEL_SCRUB_PRESETS[scrubResult.metrics.level].shortLabel}` : ''} · Ready to save.`
+            : `Removed ${totalStars} ${totalStars === 1 ? 'star' : 'stars'} (${autoCount} auto · ${manualCount} tap)${regionCount > 0 ? ` · ${regionCount} logo ${regionCount === 1 ? 'box' : 'boxes'}` : ''} · Metadata stripped${scrubResult.metrics ? ` · Scrub ${PIXEL_SCRUB_PRESETS[scrubResult.metrics.level].shortLabel}` : ''}.`;
 
         patchQueueItem(id, (q) => {
           if (q.afterUrl) URL.revokeObjectURL(q.afterUrl);
@@ -724,18 +743,19 @@ export default function App() {
             width: session.width,
             height: session.height,
             beforeCanvas: session.originalCanvas,
-            afterCanvas: cleanCanvas,
+            afterCanvas: exportCanvas,
             views,
             view: viewSpot,
             manualTapCount: manualCount,
             manualRegionCount: regionCount,
             afterUrl: newAfterUrl,
             outputBlob: sanitizedBlob,
+            pixelScrub: scrubResult.metrics || null,
             revealNonce:
               isInitial && totalStars > 0 && currentPrefs.autoReveal
                 ? q.revealNonce + 1
                 : q.revealNonce,
-            statusTone: totalEdits === 0 ? 'warn' : 'ok',
+            statusTone: totalEdits === 0 && !scrubResult.metrics ? 'warn' : 'ok',
             statusText,
             job: nextRecord,
           };
@@ -744,13 +764,20 @@ export default function App() {
         upsertJobRecord(nextRecord, !wasAlreadyDone);
 
         if (reEncodeOnly) {
-          notify(`Re-exported ${outputName} (${fmtUpper}).`, 'ok');
+          notify(
+            scrubResult.metrics
+              ? `Re-exported ${outputName} (${fmtUpper}) · Scrub ${PIXEL_SCRUB_PRESETS[scrubResult.metrics.level].shortLabel} (PSNR ${scrubResult.metrics.psnrDb.toFixed(1)} dB, unverified).`
+              : `Re-exported ${outputName} (${fmtUpper}).`,
+            'ok'
+          );
         } else if (isInitial) {
           notify(
             totalStars > 0
               ? `Finished cleaning ${item.job.fileName}.`
+              : scrubResult.metrics
+              ? `Applied ${PIXEL_SCRUB_PRESETS[scrubResult.metrics.level].shortLabel} pixel scrub (unverified) to ${item.job.fileName}.`
               : `No star detected automatically in ${item.job.fileName}. Use Tap Star or Erase Region.`,
-            totalStars > 0 ? 'ok' : 'warn'
+            totalStars > 0 || scrubResult.metrics ? 'ok' : 'warn'
           );
         }
       } catch (err) {
@@ -1241,6 +1268,10 @@ export default function App() {
     setPrefs((p) => ({ ...p, imageQuality }));
   }, []);
 
+  const handleChangePixelScrubLevel = useCallback((pixelScrubLevel: PixelScrubLevel) => {
+    setPrefs((p) => ({ ...p, pixelScrubLevel }));
+  }, []);
+
   const handleLoadSamples = useCallback(() => {
     setJobs(SAMPLE_JOBS);
     setTeam((prev) => {
@@ -1638,6 +1669,7 @@ export default function App() {
               maxHeight={prefs.maxHeight}
               imageFormat={prefs.imageExportFormat}
               imageQuality={prefs.imageQuality}
+              pixelScrubLevel={prefs.pixelScrubLevel}
               reduceMotion={prefs.reduceMotion}
               recentJobs={jobs}
               zipping={zipping}
@@ -1646,6 +1678,7 @@ export default function App() {
               onChangeMaxHeight={handleChangeMaxHeight}
               onChangeImageFormat={handleChangeImageFormat}
               onChangeImageQuality={handleChangeImageQuality}
+              onChangePixelScrubLevel={handleChangePixelScrubLevel}
               onFilesAdded={handleFilesAdded}
               onSelectItem={setSelectedId}
               onRemoveItem={handleRemoveItem}

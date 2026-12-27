@@ -81,6 +81,7 @@ export const DEFAULT_PREFERENCES: StudioPreferences = {
   maxHeight: null,
   imageExportFormat: 'original',
   imageQuality: 92,
+  pixelScrubLevel: 'off',
   autoReveal: true,
   workerThreads: Math.max(1, Math.min(6, (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4) - 1)),
   reduceMotion: false,

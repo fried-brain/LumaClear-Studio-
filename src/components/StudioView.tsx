@@ -17,6 +17,7 @@ import {
   ExportPresetConfig,
   ExportPresetId,
   ImageExportFormat,
+  PixelScrubLevel,
   VideoJobRecord,
 } from '../types/studio';
 import { formatBytes, formatDuration } from '../lib/defaults';
@@ -34,6 +35,7 @@ interface StudioViewProps {
   maxHeight: number | null;
   imageFormat: ImageExportFormat;
   imageQuality: number;
+  pixelScrubLevel: PixelScrubLevel;
   reduceMotion: boolean;
   recentJobs: VideoJobRecord[];
   zipping: boolean;
@@ -42,6 +44,7 @@ interface StudioViewProps {
   onChangeMaxHeight: (maxHeight: number | null) => void;
   onChangeImageFormat: (format: ImageExportFormat) => void;
   onChangeImageQuality: (quality: number) => void;
+  onChangePixelScrubLevel: (level: PixelScrubLevel) => void;
   onFilesAdded: (files: File[]) => void;
   onSelectItem: (id: string) => void;
   onRemoveItem: (id: string) => void;
@@ -74,6 +77,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   maxHeight,
   imageFormat,
   imageQuality,
+  pixelScrubLevel,
   reduceMotion,
   recentJobs,
   zipping,
@@ -82,6 +86,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onChangeMaxHeight,
   onChangeImageFormat,
   onChangeImageQuality,
+  onChangePixelScrubLevel,
   onFilesAdded,
   onSelectItem,
   onRemoveItem,
@@ -167,7 +172,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </p>
         </div>
         <div className="text-xs font-mono text-[var(--text-muted)] shrink-0">
-          On-device · SynthID headers stripped · Pixels untouched
+          On-device · Header SynthID stripped · Optional pixel scrub
         </div>
       </div>
 
@@ -276,8 +281,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <ImageExportPanel
             format={imageFormat}
             quality={imageQuality}
+            pixelScrubLevel={pixelScrubLevel}
             onChangeFormat={onChangeImageFormat}
             onChangeQuality={onChangeImageQuality}
+            onChangePixelScrubLevel={onChangePixelScrubLevel}
             compact={queue.length > 0}
           />
         ) : (
@@ -285,9 +292,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
             activePresetId={activePresetId}
             customPreset={customPreset}
             maxHeight={maxHeight}
+            pixelScrubLevel={pixelScrubLevel}
             onSelectPreset={onSelectPreset}
             onUpdateCustom={onUpdateCustom}
             onChangeMaxHeight={onChangeMaxHeight}
+            onChangePixelScrubLevel={onChangePixelScrubLevel}
             compact={queue.length > 0}
           />
         )}
@@ -538,7 +547,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
             Use on media you created. If AI generated a clip or image, disclose it when
-            publishing. SynthID header tags are stripped; pixel-level SynthID stays untouched.
+            publishing. SynthID header tags are stripped; optional pixel scrub is best-effort and unverified.
           </span>
           {recentJobs.length === 0 && (
             <button

@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { formatBytes } from '../lib/defaults';
+import { formatPixelScrubSummary } from '../lib/pixelScrub';
 import { ActiveStageItem } from './VideoStage';
 
 interface ImageStageProps {
@@ -742,9 +743,18 @@ export const ImageStage: React.FC<ImageStageProps> = ({
           </p>
           {item.footprintSummary && (
             <p className="text-xs font-mono text-[var(--text-muted)] break-words">
-              {item.footprintSummary} · Pixel SynthID untouched
+              {item.footprintSummary}
             </p>
           )}
+          <p
+            className={`text-xs font-mono tabular-nums break-words ${
+              item.pixelScrub
+                ? 'text-[var(--status-warn)]'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            {formatPixelScrubSummary(item.pixelScrub)}
+          </p>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 pt-1">
