@@ -1,0 +1,448 @@
+import React, { useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Archive,
+  CheckCircle2,
+  Download,
+  Film,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import {
+  ExportPresetConfig,
+  ExportPresetId,
+  VideoJobRecord,
+} from '../types/studio';
+import { formatBytes, formatDuration } from '../lib/defaults';
+import { isInAppBrowser, isWebCodecsSupported, TapHint } from '../lib/videoProcessor';
+import { ActiveStageItem, VideoStage } from './VideoStage';
+import { ExportPresetPanel } from './ExportPresetPanel';
+
+interface StudioViewProps {
+  queue: ActiveStageItem[];
+  selectedId: string | null;
+  activePresetId: ExportPresetId;
+  customPreset: ExportPresetConfig;
+  maxHeight: number | null;
+  reduceMotion: boolean;
+  recentJobs: VideoJobRecord[];
+  zipping: boolean;
+  onSelectPreset: (id: ExportPresetId) => void;
+  onUpdateCustom: (patch: Partial<ExportPresetConfig>) => void;
+  onChangeMaxHeight: (maxHeight: number | null) => void;
+  onFilesAdded: (files: File[]) => void;
+  onSelectItem: (id: string) => void;
+  onRemoveItem: (id: string) => void;
+  onRetryItem: (id: string) => void;
+  onClearCompleted: () => void;
+  onDownloadAllZip: () => void;
+  onSaveItem: (id: string) => void;
+  onReplayReveal: (id: string) => void;
+  onManualTap: (id: string, hint: TapHint) => void;
+  onReExportPreset: (id: string) => void;
+  onLoadSamples: () => void;
+}
+
+export const StudioView: React.FC<StudioViewProps> = ({
+  queue,
+  selectedId,
+  activePresetId,
+  customPreset,
+  maxHeight,
+  reduceMotion,
+  recentJobs,
+  zipping,
+  onSelectPreset,
+  onUpdateCustom,
+  onChangeMaxHeight,
+  onFilesAdded,
+  onSelectItem,
+  onRemoveItem,
+  onRetryItem,
+  onClearCompleted,
+  onDownloadAllZip,
+  onSaveItem,
+  onReplayReveal,
+  onManualTap,
+  onReExportPreset,
+  onLoadSamples,
+}) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
+
+  const canWork = isWebCodecsSupported();
+  const inApp = isInAppBrowser();
+  const selectedItem =
+    queue.find((q) => q.job.id === selectedId) || queue[0] || null;
+
+  const doneCount = recentJobs.filter((j) => j.status === 'done').length;
+  const totalStars = recentJobs.reduce((acc, j) => acc + j.totalStarsRemoved, 0);
+  const totalSavedBytes = recentJobs.reduce((acc, j) => acc + j.outputBytes, 0);
+  const avgProcSec =
+    doneCount > 0
+      ? (
+          recentJobs.reduce((acc, j) => acc + j.processingMs, 0) /
+          doneCount /
+          1000
+        ).toFixed(1)
+      : '0.0';
+
+  const completedQueueCount = queue.filter((q) => q.done && !!q.outputBlob && !q.busy).length;
+  const clearableCount = queue.filter((q) => (q.done || q.job.status === 'error') && !q.busy).length;
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length) onFilesAdded(files);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = '';
+    if (files.length) onFilesAdded(files);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Studio Heading */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1
+            className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]"
+            style={{ textWrap: 'balance' }}
+          >
+            Remove every Gemini star from videos
+          </h1>
+          <p className="mt-1.5 text-sm text-[var(--text-secondary)] max-w-2xl">
+            Detects and erases both static corner stamps and moving drawn stars
+            directly on your device. Audio is preserved and clean files export as
+            MP4 with your chosen preset and resolution.
+          </p>
+        </div>
+        <div className="text-xs font-mono text-[var(--text-muted)] shrink-0">
+          On-device processing · SynthID untouched
+        </div>
+      </div>
+
+      {/* Capability notices */}
+      {inApp && (
+        <div className="rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-[#F59E0B] shrink-0 mt-0.5" />
+          <div className="text-sm text-[var(--text-primary)]">
+            <strong className="font-semibold">Open this page in Chrome first.</strong>{' '}
+            <span className="text-[var(--text-secondary)]">
+              In-app browsers from Instagram or Facebook often cannot save exported
+              MP4 files.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {!canWork && (
+        <div className="rounded-xl border border-[var(--status-err)]/40 bg-[var(--status-err)]/10 p-4 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-[var(--status-err)] shrink-0 mt-0.5" />
+          <div className="text-sm text-[var(--text-primary)]">
+            <strong className="font-semibold">
+              This browser does not support WebCodecs video encoding.
+            </strong>{' '}
+            <span className="text-[var(--text-secondary)]">
+              Open LumaClear Studio in desktop Chrome or Edge to process videos.
+              All dashboard, team, integration, and reporting tools remain active.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Session KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Videos Processed</div>
+          <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
+            {doneCount}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Stars Removed</div>
+          <div className="mt-1 font-mono text-2xl font-semibold text-[var(--accent-amber)] tabular-nums">
+            {totalStars}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Avg Render Time</div>
+          <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
+            {avgProcSec}s
+          </div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Total MP4 Output</div>
+          <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
+            {formatBytes(totalSavedBytes)}
+          </div>
+        </div>
+      </div>
+
+      {/* Export Presets */}
+      <ExportPresetPanel
+        activePresetId={activePresetId}
+        customPreset={customPreset}
+        maxHeight={maxHeight}
+        onSelectPreset={onSelectPreset}
+        onUpdateCustom={onUpdateCustom}
+        onChangeMaxHeight={onChangeMaxHeight}
+        compact={queue.length > 0}
+      />
+
+      {/* Active Workspace: Drop Zone + Stage + Queue */}
+      <div
+        className={`grid gap-6 ${
+          queue.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_330px]' : 'grid-cols-1'
+        } items-start`}
+      >
+        <div className="space-y-4 min-w-0">
+          {selectedItem && (
+            <VideoStage
+              item={selectedItem}
+              reduceMotion={reduceMotion}
+              isMuted={isMuted}
+              onToggleMute={() => setIsMuted((m) => !m)}
+              onSaveMp4={() => onSaveItem(selectedItem.job.id)}
+              onReplayReveal={() => onReplayReveal(selectedItem.job.id)}
+              onManualTap={(hint) => onManualTap(selectedItem.job.id, hint)}
+              onReExportPreset={() => onReExportPreset(selectedItem.job.id)}
+            />
+          )}
+
+          {/* Drop Zone */}
+          <label
+            onDragEnter={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              setDragging(false);
+            }}
+            onDrop={handleDrop}
+            className={`group flex flex-col items-center justify-center text-center rounded-xl border-2 border-dashed cursor-pointer transition-colors duration-150 ${
+              queue.length > 0 ? 'py-7 px-6' : 'py-16 px-6'
+            } ${
+              dragging
+                ? 'border-[var(--accent-amber)] bg-[var(--accent-amber-soft)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-amber)]'
+            }`}
+          >
+            <input
+              ref={inputRef}
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm"
+              multiple
+              onChange={handleFileChange}
+              className="sr-only"
+            />
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-amber)] group-hover:scale-105 transition-transform duration-150">
+              <Upload className="h-6 w-6" />
+            </div>
+            <span className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
+              {queue.length > 0
+                ? 'Drop more videos to queue'
+                : 'Add your video here'}
+            </span>
+            <span className="mt-1 text-sm text-[var(--text-secondary)]">
+              Tap to choose or drag and drop · MP4, MOV, M4V, WebM · Single or batch
+            </span>
+          </label>
+        </div>
+
+        {/* Queue Sidebar */}
+        {queue.length > 0 && (
+          <aside className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border-hairline)] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Session Queue
+                </h3>
+                <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                  {completedQueueCount}/{queue.length} done
+                </span>
+              </div>
+
+              {(completedQueueCount > 0 || clearableCount > 0) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {completedQueueCount > 0 && (
+                    <button
+                      type="button"
+                      disabled={zipping}
+                      onClick={onDownloadAllZip}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-amber-fill)] px-3 py-1.5 text-xs font-semibold text-[#0B0E14] hover:brightness-105 transition disabled:opacity-50 disabled:cursor-wait whitespace-nowrap"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      <span>
+                        {zipping
+                          ? 'Packing ZIP…'
+                          : completedQueueCount === 1
+                          ? 'Download ZIP'
+                          : `Download ZIP (${completedQueueCount})`}
+                      </span>
+                    </button>
+                  )}
+                  {clearableCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={onClearCompleted}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition whitespace-nowrap"
+                    >
+                      Clear Done
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <ul className="divide-y divide-[var(--border-hairline)] max-h-[600px] overflow-y-auto">
+              {queue.map((q) => {
+                const isSelected = q.job.id === selectedItem?.job.id;
+                const pct = Math.round(q.progress * 100);
+                const isError = q.job.status === 'error' && !q.busy;
+                return (
+                  <li
+                    key={q.job.id}
+                    className={`p-3.5 transition-colors duration-150 ${
+                      isSelected
+                        ? 'bg-[var(--accent-amber-soft)]'
+                        : 'hover:bg-[var(--bg-elevated)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectItem(q.job.id)}
+                      className="w-full text-left"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <Film className="h-4 w-4 text-[var(--text-muted)] shrink-0 mt-0.5" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-medium text-[var(--text-primary)] truncate">
+                            {q.job.fileName}
+                          </div>
+                          <div className="mt-0.5 text-xs font-mono text-[var(--text-muted)] tabular-nums">
+                            {q.job.width > 0
+                              ? `${q.job.width}×${q.job.height}`
+                              : q.width > 0
+                              ? `${q.width}×${q.height}`
+                              : 'Reading'}
+                            {' · '}
+                            {formatDuration(q.job.durationSec)}
+                            {' · '}
+                            {q.done
+                              ? `${q.job.totalStarsRemoved} removed`
+                              : q.busy
+                              ? `${pct}%`
+                              : q.pickMode
+                              ? 'Tap star'
+                              : isError
+                              ? 'Failed'
+                              : 'Queued'}
+                          </div>
+                          {q.busy && (
+                            <div className="mt-2 h-1 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                              <div
+                                className="h-full bg-[var(--accent-amber-fill)] transition-[width] duration-150"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                        {q.done ? (
+                          <CheckCircle2 className="h-4 w-4 text-[var(--status-ok)] shrink-0 mt-0.5" />
+                        ) : isError ? (
+                          <AlertTriangle className="h-4 w-4 text-[var(--status-err)] shrink-0 mt-0.5" />
+                        ) : null}
+                      </div>
+                    </button>
+                    <div className="mt-2.5 flex items-center justify-end gap-1.5">
+                      {isError && (
+                        <button
+                          type="button"
+                          onClick={() => onRetryItem(q.job.id)}
+                          className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--accent-amber)] hover:bg-[var(--bg-canvas)] transition"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>Retry</span>
+                        </button>
+                      )}
+                      {q.done && q.outputBlob && (
+                        <button
+                          type="button"
+                          onClick={() => onSaveItem(q.job.id)}
+                          className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--accent-amber)] hover:bg-[var(--bg-canvas)] transition"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Save MP4</span>
+                        </button>
+                      )}
+                      {!q.busy && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveItem(q.job.id)}
+                          aria-label={`Remove ${q.job.fileName}`}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--text-muted)] hover:text-[var(--status-err)] hover:bg-[var(--bg-canvas)] transition"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+        )}
+      </div>
+
+      {/* Attribution Footer Note */}
+      <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            Use on videos you created. If AI generated a clip, disclose it when
+            publishing. The hidden SynthID mark is untouched.
+          </span>
+          {recentJobs.length === 0 && (
+            <button
+              type="button"
+              onClick={onLoadSamples}
+              className="text-[var(--accent-amber)] hover:underline underline-offset-2 font-medium whitespace-nowrap"
+            >
+              Load sample dashboard data
+            </button>
+          )}
+        </p>
+        <p className="shrink-0">
+          Engine credit{' '}
+          <a
+            href="https://www.instagram.com/rohitkunte.ai/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[var(--text-secondary)] hover:text-[var(--accent-amber)] underline underline-offset-2"
+          >
+            @rohitkunte.ai
+          </a>
+          {' · '}
+          <a
+            href="https://github.com/Vanilagy/mediabunny"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[var(--text-secondary)] hover:text-[var(--accent-amber)] underline underline-offset-2"
+          >
+            Mediabunny (MPL 2.0)
+          </a>
+        </p>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,6 @@
+{
+  "name": "LumaClear Studio",
+  "description": "Broadcast dark-mode video watermark removal studio and analytics dashboard powered by on-device WebCodecs and Mediabunny MP4 processing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

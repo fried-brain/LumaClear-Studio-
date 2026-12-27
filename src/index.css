@@ -1,0 +1,124 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-canvas: #f4f6f9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #edf0f5;
+  --bg-hover: #e5e9f0;
+  --border-hairline: #d5dbe5;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --accent-amber: #c9930b;
+  --accent-amber-fill: #f2c94c;
+  --accent-amber-ink: #0b0e14;
+  --accent-amber-soft: rgba(201, 147, 11, 0.12);
+  --status-ok: #059669;
+  --status-warn: #b45309;
+  --status-err: #dc2626;
+  color-scheme: light;
+}
+
+.dark {
+  --bg-canvas: #0b0e14;
+  --bg-surface: #131722;
+  --bg-elevated: #1a2030;
+  --bg-hover: #21283b;
+  --border-hairline: #252d3f;
+  --text-primary: #eef1f7;
+  --text-secondary: #a8b2c5;
+  --text-muted: #78849b;
+  --accent-amber: #f2c94c;
+  --accent-amber-fill: #f2c94c;
+  --accent-amber-ink: #0b0e14;
+  --accent-amber-soft: rgba(242, 201, 76, 0.12);
+  --status-ok: #34d399;
+  --status-warn: #f59e0b;
+  --status-err: #f87171;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+.dark body {
+  letter-spacing: 0.006em;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle broadcast scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-hairline);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-area {
+    display: block !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
